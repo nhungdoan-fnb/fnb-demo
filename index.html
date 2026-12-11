@@ -235,6 +235,34 @@ td.r,th.r{text-align:right}
   html,body{overflow-x:hidden}
   .bar{grid-template-columns:100px 1fr 40px}
 }
+/* The customer and operator each have a dedicated workspace. */
+.stage{display:block;height:auto;padding:0 0 24px}
+.stage .col{display:none}
+.stage .col.show{display:block}
+.stage .col-customer{padding:20px 16px}
+.stage .col-admin,.stage .col-ledger{max-width:1080px;margin:auto}
+.phone{width:min(100%,760px);margin:auto;height:auto;min-height:0;overflow:visible;border-radius:22px}
+.phone-scroll{padding:22px;overflow:visible}
+.menu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:8px}
+.menu-grid .item{align-items:flex-start;padding:14px;border:1px solid var(--line);border-radius:14px;background:#fff}
+.menu-grid .item .pr{display:block;color:var(--matcha-d);margin-top:7px}
+.menu-grid .item .customize{margin-top:6px;color:var(--matcha-d);font-weight:700}
+.tabsbar{display:flex;position:static;max-width:760px;margin:12px auto 0;padding:0 12px;gap:8px;background:transparent;border:0}
+.tabsbar button{flex:1;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--paper);font-weight:600}
+.tabsbar button[aria-selected=true]{background:var(--matcha-d);border-color:var(--matcha-d);color:#fff;box-shadow:none}
+.phone .cartbar,.phone .trackbar{position:sticky;bottom:8px;left:auto;right:auto;margin:0 12px 12px;width:calc(100% - 24px)}
+.phone .sheet-bg{position:fixed;inset:0;z-index:40;align-items:flex-end}
+.phone .sheet{width:min(100%,520px);margin-inline:auto;max-height:90vh}
+.focused-order{border:2px solid var(--matcha);border-radius:14px;padding:16px}
+.order-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;margin:12px 0}
+.order-metrics div{background:var(--usucha-l);border-radius:10px;padding:10px}
+.order-metrics small,.order-metrics b{display:block}
+@media(max-width:560px){
+  .stage .col-customer{padding:12px 10px}
+  .phone-scroll{padding:16px}
+  .menu-grid{grid-template-columns:1fr}
+  .p-brand{visibility:visible;width:auto}
+}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -868,7 +896,7 @@ td.r,th.r{text-align:right}
   const params = new URLSearchParams(location.search);
   const ui = {
     lang: (() => { let v = null; try { v = localStorage.getItem(KEY + '-lang'); } catch (e) {} return v || ((navigator.language || '').toLowerCase().startsWith('vi') ? 'vi' : 'en'); })(),
-    tab: 'customer', admin: 'orders', filter: 'active', period: '7d',
+    tab: 'customer', admin: 'orders', focusedOrder: null, filter: 'active', period: '7d',
     tastes: [], sheet: null, cart: {key: null, lines: []}, track: null, open: {}, drill: null,
     source: 'direct', placing: false, resetArm: false, seenLedger: S.ledger.length, recv: {ingredient: 'matcha'},
     exp: {category: 'marketing', source: 'tiktok', amount: ''},
@@ -926,6 +954,8 @@ td.r,th.r{text-align:right}
   }
 
   // ---------- khách ----------
+  const viewText = (english, vietnamese) => ui.lang === 'en' ? english : vietnamese;
+
   function renderCustomer() {
     const sug = C.suggest(ui.tastes);
     const cartN = ui.cart.lines.reduce((a, l) => a + l.qty, 0);
@@ -939,13 +969,13 @@ td.r,th.r{text-align:right}
     if (sug.length) {
       h += `<div class="suggest"><h3>${t('suggestFor')}</h3>${sug.map(x => `<button class="sg" data-act="open" data-v="${x.d.id}"><span class="cup sm" style="--h:${x.d.hue}"></span><span><b>${dname(x.d.id)}</b><small>${t('because')}: ${x.hit.map(g => t('t_' + g)).join(', ')}</small></span></button>`).join('')}</div>`;
     }
-    h += `<p class="menu-h">${t('menu')}</p>`;
+    h += `<p class="menu-h">${t('menu')}</p><div class="menu-grid">`;
     for (const d of C.DRINKS) {
       const ok = C.canMake(S, {drinkId: d.id, size: 'M', sugar: 50, toppings: []});
       h += `<button class="item" data-act="open" data-v="${d.id}" ${ok ? '' : 'disabled'}><span class="cup" style="--h:${d.hue}"></span>
-        <span class="meta"><b>${dname(d.id)}</b><small>${ok ? t('dd_' + d.id) : t('soldOut')}</small></span><span class="pr num">${money(d.price)}</span></button>`;
+        <span class="meta"><b>${dname(d.id)}</b><small>${ok ? t('dd_' + d.id) : t('soldOut')}</small><span class="pr num">${money(d.price)}</span>${ok ? `<small class="customize">${viewText('Customize', 'Tuỳ chỉnh')}</small>` : ''}</span></button>`;
     }
-    h += `</div>`;
+    h += `</div></div>`;
     if (tracked && !ui.sheet) h += `<button class="trackbar" data-act="track"><span>${t('yourOrder')} ${tracked.code}</span><span>${t('st_' + tracked.status)}</span></button>`;
     else if (cartN && !ui.sheet) h += `<button class="cartbar" data-act="cart"><span class="n">${cartN}</span>${t('viewCart')}<span class="t num">${money(cartT)}</span></button>`;
     if (ui.sheet) h += `<div class="sheet-bg" data-act="closebg"><div class="sheet ${ui.sheetAnim ? 'anim' : ''}" role="dialog" aria-modal="true">${sheetHtml()}</div></div>`;
@@ -991,6 +1021,7 @@ td.r,th.r{text-align:right}
         <div class="totalrow"><span>${t('total')}</span><span class="num">${money(o.total)}</span></div>
         <p style="margin:6px 0 0;font-size:13px;color:var(--ink2)">${o.refunded ? t('refunded') : o.paid ? t('paidDemo') : t('unpaid')}</p>
         ${!o.paid && o.status !== 'cancelled' ? `<button class="btn primary go" data-act="paycust">${t('payDemo')}</button>` : ''}
+        <button class="btn primary go" data-act="showOrder">${viewText('See this order in the dashboard', 'Xem đơn này trong bảng quản lý')}</button>
         <button class="btn go" data-act="newcart" style="margin-top:8px">${t('backToMenu')}</button>`;
     }
     return '';
@@ -1060,18 +1091,25 @@ td.r,th.r{text-align:right}
 
   function ordersHtml() {
     const active = o => !['done', 'cancelled'].includes(o.status);
-    const list = S.orders.filter(o => ui.filter === 'all' || (ui.filter === 'active' ? active(o) : !active(o))).slice().reverse();
+    const focused = ui.focusedOrder && orderBy(ui.focusedOrder);
+    const list = focused ? [focused] : S.orders.filter(o => ui.filter === 'all' || (ui.filter === 'active' ? active(o) : !active(o))).slice().reverse();
     let h = `<div class="filters">${[['active', 'fActive'], ['finished', 'fDone'], ['all', 'fAll']].map(([k, l]) => `<button data-act="filter" data-v="${k}" aria-pressed="${ui.filter === k}">${t(l)} <span class="num">${S.orders.filter(o => k === 'all' || (k === 'active' ? active(o) : !active(o))).length}</span></button>`).join('')}</div>`;
+    if (focused) h = `<button class="btn" data-act="clearFocus">${viewText('Back to all orders', 'Về danh sách đơn')}</button>`;
     if (!list.length) return h + `<p>${t('noOrders')}</p>`;
     for (const o of list) {
       const i = C.FLOW.indexOf(o.status);
       const next = i >= 0 && i < C.FLOW.length - 1 ? C.FLOW[i + 1] : null;
       const pay = o.refunded ? 'refunded' : o.paid ? 'paid' : 'unpaid';
       const miss = next === 'brewing' ? C.shortages(S, o) : [];
-      h += `<div class="orow"><div class="ohead"><span class="c num">${o.code}</span><time class="num">${when(o.createdAt)}</time>
+      h += `<div class="orow ${focused ? 'focused-order' : ''}"><div class="ohead"><span class="c num">${o.code}</span><time class="num">${when(o.createdAt)}</time>
         <span class="pill st-${o.status}">${t('st_' + o.status)}</span>${o.status === 'cancelled' && !o.refunded ? '' : `<span class="pill pay-${pay}">${t(pay)}</span>`}
         <span class="srcp">${t('source')}: ${t('s_' + o.source)}</span><span class="ototal num">${money(o.total)}</span></div>
         <ul class="olines">${o.lines.map(l => `<li>${l.qty} × ${dname(l.drinkId)} <span style="color:var(--ink3)">— ${lineDesc(l)}${l.note ? ' · “' + esc(l.note) + '”' : ''}</span></li>`).join('')}</ul>
+        ${focused ? `<div class="order-metrics">
+          <div><small>${viewText('Selling price', 'Giá bán')}</small><b>${money(o.total)}</b></div>
+          <div><small>${t('cost')}</small><b>${o.cost == null ? viewText('Pending brewing', 'Chờ pha chế') : money(o.cost)}</b></div>
+          <div><small>${viewText('Estimated gross profit', 'Lãi gộp dự kiến')}</small><b>${o.cost == null ? '—' : money(o.total - o.cost)}</b></div>
+        </div>` : ''}
         <div class="oacts">
           ${next ? `<button class="btn primary" data-act="adv" data-v="${o.id}" ${miss.length ? 'disabled title="' + t('needStock') + '"' : ''}>${t('act_' + next)}</button>` : ''}
           ${!o.paid && o.status !== 'cancelled' ? `<button class="btn" data-act="pay" data-v="${o.id}">${t('act_paid')}</button>` : ''}
@@ -1191,10 +1229,11 @@ td.r,th.r{text-align:right}
       <button class="btn ${ui.resetArm ? 'warn' : ''}" data-act="reset">${ui.resetArm ? t('resetConfirm') : t('reset')}</button>
       <div class="lang" role="group" aria-label="Language"><button data-act="lang" data-v="vi" aria-pressed="${ui.lang === 'vi'}">VI</button><button data-act="lang" data-v="en" aria-pressed="${ui.lang === 'en'}">EN</button></div></header>
       ${storageOk ? '' : `<p class="warn-s" style="margin:8px 24px">${t('storageOff')}</p>`}
+      <nav class="tabsbar" aria-label="Demo views">${[['customer', viewText('Menu', 'Thực đơn')], ['admin', viewText('Owner view', 'Quản lý')], ['ledger', t('tabLedger')]].map(([k, label]) => `<button data-act="tab" data-v="${k}" aria-pressed="${ui.tab === k}" aria-selected="${ui.tab === k}">${label}</button>`).join('')}</nav>
       <main class="stage"><section class="col col-customer ${ui.tab === 'customer' ? 'show' : ''}" aria-label="${t('tabCustomer')}">${renderCustomer()}</section>
       <section class="col col-ledger ${ui.tab === 'ledger' ? 'show' : ''}" id="colL" aria-label="${t('ledger')}">${renderLedger()}</section>
       <section class="col col-admin ${ui.tab === 'admin' ? 'show' : ''}" id="colA" aria-label="${t('tabAdmin')}">${renderAdmin()}</section></main>
-      <nav class="tabsbar" role="tablist">${[['customer', 'tabCustomer'], ['ledger', 'tabLedger'], ['admin', 'tabAdmin']].map(([k, l]) => `<button role="tab" data-act="tab" data-v="${k}" aria-selected="${ui.tab === k}">${t(l)}</button>`).join('')}</nav>`;
+`;
     for (const [id, v] of Object.entries(keep)) { const el = document.getElementById(id); if (el) el.scrollTop = v; }
     ui.sheetAnim = false;
   }
@@ -1257,6 +1296,14 @@ td.r,th.r{text-align:right}
       case 'pickup': ui.cart.pickup = Number(v); break;
       case 'place': place(); return;
       case 'track': ui.sheet = {type: 'track'}; ui.sheetAnim = true; break;
+      case 'showOrder':
+        ui.focusedOrder = ui.track;
+        ui.sheet = null;
+        ui.tab = 'admin';
+        ui.admin = 'orders';
+        window.scrollTo(0, 0);
+        break;
+      case 'clearFocus': ui.focusedOrder = null; ui.filter = 'all'; break;
       case 'paycust': try { C.markPaid(S, ui.track, now); } catch (e) { err(e); } break;
       case 'newcart': ui.sheet = null; if (orderBy(ui.track) && ['done', 'cancelled'].includes(orderBy(ui.track).status)) ui.track = null; break;
       case 'atab': ui.admin = v; if (v === 'report') S.demo.report = true; break;
@@ -1289,7 +1336,7 @@ td.r,th.r{text-align:right}
       }
       case 'reset':
         if (!ui.resetArm) { ui.resetArm = true; break; }
-        S = C.seed(Date.now()); S.demo = {}; ui.resetArm = false; ui.track = null; ui.sheet = null; ui.cart = {key: null, lines: []};
+        S = C.seed(Date.now()); S.demo = {}; ui.resetArm = false; ui.track = null; ui.focusedOrder = null; ui.sheet = null; ui.cart = {key: null, lines: []};
         ui.seenLedger = S.ledger.length; ui.source = C.recordVisit(S, detectSource(), Date.now()); if (ui.source === 'tiktok') S.demo.tiktok = true;
         break;
     }
