@@ -1,0 +1,1368 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kumo Matcha · demo</title>
+<meta name="description" content="Interactive F&B ordering and operations demo: menu, orders, stock, cost, cash flow, customer source and taste — all linked. Demo data only.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>:root{
+  --washi:#eef1e6; --paper:#fbfcf7; --sumi:#1d221b; --ink2:#525a4c; --ink3:#7c8476;
+  --matcha:#4a6a27; --matcha-d:#34501a; --usucha:#d3e0b4; --usucha-l:#e6eed3;
+  --hojicha:#7a4a2e; --yuzu:#e2ad2a; --yuzu-l:#f8ecc4; --rose:#a8454b; --line:#d3d8c6;
+  --r-lg:22px; --r-md:12px; --r-sm:8px;
+  --f:'Be Vietnam Pro',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:var(--f);color:var(--sumi);background:var(--washi);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--matcha);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* thanh trên cùng */
+.top{display:flex;align-items:center;gap:16px;padding:14px 24px;border-bottom:1px solid var(--line);background:var(--washi);position:sticky;top:0;z-index:20}
+.mark{display:flex;align-items:baseline;gap:10px;margin-right:auto;min-width:0}
+.mark .kanji{font-size:30px;line-height:1;color:var(--matcha);font-family:'Hiragino Mincho ProN','Yu Mincho','Noto Serif JP',serif}
+.mark b{font-size:20px;letter-spacing:-.02em}
+.mark span.sub{color:var(--ink2);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badge-demo{background:var(--yuzu-l);color:#6b4f06;border:1px solid #ead38a;border-radius:999px;padding:4px 12px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.btn{border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:7px 14px;font-size:13.5px;font-weight:500;white-space:nowrap}
+.btn:hover{border-color:var(--ink3)}
+.btn.primary{background:var(--matcha);border-color:var(--matcha);color:#fff;font-weight:600}
+.btn.primary:hover{background:var(--matcha-d)}
+.btn.warn{border-color:#e4b6b8;color:var(--rose)}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.lang{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.lang button{border:0;background:none;padding:6px 11px;font-size:13px;font-weight:600;color:var(--ink3)}
+.lang button[aria-pressed=true]{background:var(--sumi);color:#fff}
+
+/* bố cục 3 cột */
+.stage{display:grid;grid-template-columns:400px 300px minmax(0,1fr);gap:0;height:calc(100vh - 63px)}
+.col{overflow:auto;min-height:0}
+.col-customer{padding:20px 0 20px 24px;display:flex;justify-content:center}
+.col-ledger{border-left:1px solid var(--line);border-right:1px solid var(--line);background:#e7ebdd}
+.col-admin{padding:20px 28px 40px}
+.tabsbar{display:none}
+
+/* điện thoại */
+.phone{width:376px;background:var(--paper);border-radius:34px;border:1px solid var(--line);box-shadow:0 1px 0 #fff inset,0 18px 40px -24px rgba(29,34,27,.35);position:relative;overflow:hidden;height:min(780px,calc(100vh - 103px));display:flex;flex-direction:column}
+.phone-scroll{overflow:auto;flex:1;padding:18px 18px 96px}
+.p-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.p-brand{display:flex;align-items:baseline;gap:8px}
+.p-brand .kanji{font-size:24px;color:var(--matcha);font-family:'Hiragino Mincho ProN','Yu Mincho','Noto Serif JP',serif}
+.p-brand b{font-size:17px}
+.src-chip{font-size:12.5px;color:var(--ink2);background:var(--usucha-l);border-radius:999px;padding:3px 10px}
+.src-chip b{color:var(--matcha-d)}
+.p-title{font-size:21px;font-weight:700;letter-spacing:-.02em;line-height:1.25;margin:18px 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 13px;font-size:13.5px}
+.chip[aria-pressed=true]{background:var(--matcha);border-color:var(--matcha);color:#fff}
+.suggest{margin-top:14px;border-radius:var(--r-md);background:var(--usucha-l);padding:12px 14px}
+.suggest h3{margin:0 0 6px;font-size:13px;color:var(--matcha-d);font-weight:600}
+.sg{display:flex;align-items:center;gap:10px;padding:6px 0;border:0;background:none;width:100%;text-align:left}
+.sg small{display:block;color:var(--ink2);font-size:12px}
+.menu-h{font-size:13px;color:var(--ink2);font-weight:600;margin:22px 0 4px}
+.item{display:flex;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid #e9ecdf;width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left}
+.item:last-child{border-bottom:0}
+.item[disabled]{opacity:.45}
+.item .meta{flex:1;min-width:0}
+.item b{display:block;font-size:15px}
+.item small{display:block;color:var(--ink2);font-size:12.5px;line-height:1.35}
+.item .pr{font-weight:600;font-size:14px;white-space:nowrap}
+.cup{width:52px;height:52px;border-radius:50%;flex:none;background:radial-gradient(circle at 50% 50%,var(--h) 0 46%,color-mix(in srgb,var(--h) 55%,#fff) 47% 60%,#fff 61% 66%,#e3e7da 67%);box-shadow:inset 0 0 0 1px rgba(0,0,0,.05)}
+.cup.sm{width:34px;height:34px}
+.cartbar{position:absolute;left:14px;right:14px;bottom:14px;background:var(--sumi);color:#fff;border-radius:16px;padding:12px 16px;display:flex;align-items:center;gap:10px;border:0;font-weight:600}
+.cartbar .n{background:var(--yuzu);color:var(--sumi);border-radius:999px;min-width:24px;height:24px;display:grid;place-items:center;font-size:13px}
+.cartbar .t{margin-left:auto}
+.trackbar{position:absolute;left:14px;right:14px;bottom:14px;background:var(--matcha);color:#fff;border-radius:16px;padding:12px 16px;display:flex;justify-content:space-between;border:0;font-weight:600}
+
+/* sheet trong điện thoại */
+.sheet-bg{position:absolute;inset:0;background:rgba(29,34,27,.35);display:flex;align-items:flex-end;z-index:5}
+.sheet{background:var(--paper);width:100%;max-height:88%;overflow:auto;border-radius:22px 22px 0 0;padding:18px 18px 22px}
+.sheet.anim{animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(24px);opacity:.4}}
+.sheet h2{margin:0;font-size:20px;letter-spacing:-.02em}
+.sheet .x{float:right;border:0;background:none;font-size:22px;line-height:1;color:var(--ink3);padding:2px 6px}
+.opt{margin-top:16px}
+.opt>label,.opt>.lbl{display:block;font-size:13px;color:var(--ink2);font-weight:600;margin-bottom:6px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 11px;font-size:13.5px}
+.seg button[aria-pressed=true]{border-color:var(--matcha);background:var(--usucha-l);color:var(--matcha-d);font-weight:600}
+.seg button small{color:var(--ink3);font-weight:400;margin-left:4px}
+.field{width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:#fff}
+.qty{display:flex;align-items:center;gap:12px}
+.qty button{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:18px}
+.sheet .go{margin-top:18px;width:100%;padding:13px;border-radius:14px;font-size:15.5px}
+.cline{display:flex;gap:10px;padding:12px 0;border-bottom:1px solid #e9ecdf;align-items:flex-start}
+.cline .meta{flex:1;font-size:13.5px}
+.cline .meta b{font-size:14.5px}
+.cline .meta small{display:block;color:var(--ink2)}
+.cline .rm{border:0;background:none;color:var(--rose);font-size:12.5px;padding:0}
+.totalrow{display:flex;justify-content:space-between;font-weight:700;font-size:17px;margin-top:14px}
+.steps{list-style:none;padding:0;margin:16px 0;display:grid;gap:0}
+.steps li{display:flex;gap:10px;align-items:center;padding:7px 0;color:var(--ink3);font-size:14px}
+.steps li .dot{width:12px;height:12px;border-radius:50%;border:2px solid var(--line);flex:none}
+.steps li.on{color:var(--sumi);font-weight:600}
+.steps li.on .dot{background:var(--matcha);border-color:var(--matcha)}
+.steps li.now .dot{box-shadow:0 0 0 4px var(--usucha)}
+.code{font-size:34px;font-weight:700;letter-spacing:.02em;margin:6px 0 0}
+
+/* cuộn hoá đơn */
+.tape-wrap{padding:18px 16px 30px}
+.try{background:var(--paper);border-radius:var(--r-md);padding:14px;border:1px solid var(--line)}
+.try h2{font-size:14px;margin:0 0 8px}
+.try ol{margin:0;padding:0;list-style:none;counter-reset:s}
+.try li{counter-increment:s;display:flex;gap:10px;font-size:13px;color:var(--ink2);padding:5px 0;line-height:1.4}
+.try li::before{content:counter(s);flex:none;width:20px;height:20px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-size:11.5px;font-weight:600;color:var(--ink3);background:#fff}
+.try li.done{color:var(--sumi)}
+.try li.done::before{content:'✓';background:var(--matcha);border-color:var(--matcha);color:#fff}
+.tape-title{display:flex;justify-content:space-between;align-items:baseline;margin:20px 2px 4px}
+.tape-title h2{font-size:15px;margin:0}
+.tape-hint{font-size:12px;color:var(--ink2);margin:0 2px 12px;line-height:1.4}
+.tape{background:#fff;position:relative;padding:10px 14px 16px;font-size:12.5px;--z:8px;
+  -webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/var(--z) 100%;
+  mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/var(--z) 100%}
+.tl{display:grid;grid-template-columns:38px 1fr auto;gap:2px 8px;padding:7px 0;border-bottom:1px dashed #d9ddd0}
+.tl:last-child{border-bottom:0}
+.tl time{color:var(--ink3);font-size:11.5px}
+.tl .what b{font-weight:600}
+.tl .what small{display:block;color:var(--ink2);font-size:11.5px}
+.tl .amt{font-weight:600;text-align:right;white-space:nowrap}
+.amt.plus{color:var(--matcha-d)} .amt.minus{color:var(--rose)} .amt.neutral{color:var(--ink2)}
+.tl.fresh{animation:print .7s ease-out}
+@keyframes print{0%{background:var(--yuzu-l);transform:translateY(-6px);opacity:0}40%{opacity:1;transform:none}100%{background:transparent}}
+
+/* quản lý */
+.atabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:18px}
+.atabs button{border:0;background:none;padding:10px 14px;font-weight:600;color:var(--ink3);border-bottom:2px solid transparent;margin-bottom:-1px}
+.atabs button[aria-selected=true]{color:var(--sumi);border-color:var(--matcha)}
+.filters{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.filters button{border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:5px 12px;font-size:13px}
+.filters button[aria-pressed=true]{background:var(--sumi);border-color:var(--sumi);color:#fff}
+.orow{border-top:1px solid var(--line);padding:14px 0}
+.orow:last-child{border-bottom:1px solid var(--line)}
+.ohead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ohead .c{font-weight:700;font-size:16px}
+.ohead time{color:var(--ink3);font-size:13px}
+.pill{font-size:12px;border-radius:999px;padding:2px 9px;font-weight:600;white-space:nowrap}
+.st-new{background:var(--yuzu-l);color:#6b4f06}
+.st-confirmed{background:#e3e9f3;color:#2f4a73}
+.st-brewing{background:var(--usucha);color:var(--matcha-d)}
+.st-ready{background:var(--matcha);color:#fff}
+.st-done{background:#e4e6df;color:var(--ink2)}
+.st-cancelled{background:#f3dfe0;color:var(--rose)}
+.pay-unpaid{border:1px solid #e9c36b;color:#7a5a08}
+.pay-paid{border:1px solid #a9c08a;color:var(--matcha-d)}
+.pay-refunded{border:1px solid #e0b3b6;color:var(--rose)}
+.srcp{font-size:12px;color:var(--ink2)}
+.ototal{margin-left:auto;font-weight:700}
+.olines{margin:6px 0 0;padding:0;list-style:none;font-size:13.5px;color:var(--ink2)}
+.oacts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center}
+.more{border:0;background:none;color:var(--matcha-d);font-size:13px;font-weight:600;padding:4px 0}
+.odetail{margin-top:10px;background:var(--paper);border:1px solid var(--line);border-radius:var(--r-md);padding:12px 14px;font-size:13px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.odetail h4{margin:0 0 4px;font-size:12.5px;color:var(--ink2)}
+.odetail ul{margin:0;padding-left:16px}
+.kv{display:flex;justify-content:space-between;gap:8px}
+
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th{text-align:left;font-weight:600;color:var(--ink2);font-size:12.5px;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:8px;border-bottom:1px solid #e3e7d9}
+td.r,th.r{text-align:right}
+.lowtag{color:var(--rose);font-weight:600;font-size:12px;margin-left:6px}
+.sec{margin-top:28px}
+.sec h3{font-size:16px;margin:0 0 4px;letter-spacing:-.01em}
+.sec p.note{font-size:12.5px;color:var(--ink2);margin:4px 0 10px;max-width:70ch}
+.form{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;background:var(--paper);border:1px solid var(--line);border-radius:var(--r-md);padding:12px}
+.form label{font-size:12px;color:var(--ink2);display:grid;gap:3px}
+.form .field{width:auto;min-width:110px;padding:7px 9px}
+
+/* báo cáo dạng bảng kết quả kinh doanh */
+.periods{display:flex;gap:6px;margin-bottom:16px}
+.stmt{max-width:560px;font-size:14.5px}
+.sl{display:flex;justify-content:space-between;gap:12px;padding:8px 6px;border:0;background:none;width:100%;text-align:left;border-bottom:1px solid #e3e7d9;border-radius:6px}
+.sl:hover{background:var(--paper)}
+.sl.sub{padding-left:22px;color:var(--ink2)}
+.sl.total{font-weight:700;border-bottom:3px double var(--sumi);font-size:16px}
+.sl.big{font-weight:700;font-size:18px}
+.sl .v{font-weight:600}
+.sl[aria-expanded=true]{background:var(--usucha-l)}
+.drill{background:#fff;border:1px solid var(--line);border-radius:10px;margin:4px 0 8px;padding:6px 12px;font-size:12.5px;max-height:220px;overflow:auto}
+.drill div{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed #e3e7d9}
+.stmt-grid{display:grid;grid-template-columns:minmax(0,600px);gap:20px}
+.tw{overflow-x:auto;max-width:100%}
+.tw table{min-width:520px}
+.callout{font-size:12.5px;color:var(--ink2);background:var(--paper);border-left:3px solid var(--yuzu);padding:8px 12px;border-radius:0 8px 8px 0}
+.bars{display:grid;gap:6px;max-width:520px}
+.bar{display:grid;grid-template-columns:130px 1fr 44px;align-items:center;gap:8px;font-size:13px}
+.bar i{display:block;height:10px;border-radius:5px;background:var(--matcha)}
+.bar.alt i{background:var(--hojicha)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.warn-s{color:#7a5a08;background:var(--yuzu-l);border-radius:8px;padding:6px 10px;font-size:12.5px;margin:6px 0}
+
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--sumi);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:50;max-width:90vw;animation:up .2s ease-out}
+.foot{font-size:12px;color:var(--ink3);margin-top:36px}
+
+@media (max-width:1180px){
+  .stage{grid-template-columns:400px minmax(0,1fr)}
+  .col-ledger{grid-column:1/-1;grid-row:2;border:0;border-top:1px solid var(--line)}
+  .stage{height:auto}
+  .col{overflow:visible}
+  .phone{height:760px}
+  .stmt-grid{grid-template-columns:1fr}
+}
+@media (max-width:860px){
+  .top{padding:10px 14px;gap:8px;flex-wrap:wrap}
+  .mark span.sub{display:none}
+  .top .hide-sm{display:none}
+  .stage{display:block;padding-bottom:64px}
+  .col{display:none}
+  .col.show{display:block}
+  .col-customer{padding:0}
+  .phone{width:100%;border-radius:0;border:0;box-shadow:none;height:calc(100vh - 120px)}
+  .col-admin{padding:16px 14px 40px}
+  .tabsbar{display:flex;position:fixed;bottom:0;left:0;right:0;background:var(--paper);border-top:1px solid var(--line);z-index:30}
+  .tabsbar button{flex:1;border:0;background:none;padding:12px 4px;font-weight:600;color:var(--ink3);font-size:14px}
+  .tabsbar button[aria-selected=true]{color:var(--matcha-d);box-shadow:inset 0 3px 0 var(--matcha)}
+  .two,.odetail{grid-template-columns:1fr}
+  .lang{order:2}.badge-demo{order:3;font-size:11.5px;padding:3px 10px}.top [data-act=reset]{order:4;padding:4px 12px;font-size:12.5px}
+  .sl.big{font-size:16px}
+  .p-brand{visibility:hidden;width:0}.stmt{font-size:14px}
+  html,body{overflow-x:hidden}
+  .bar{grid-template-columns:100px 1fr 40px}
+}
+/* The customer and operator each have a dedicated workspace. */
+.stage{display:block;height:auto;padding:0 0 24px}
+.stage .col{display:none}
+.stage .col.show{display:block}
+.stage .col-customer{padding:20px 16px}
+.stage .col-admin,.stage .col-ledger{max-width:1080px;margin:auto}
+.phone{width:min(100%,760px);margin:auto;height:auto;min-height:0;overflow:visible;border-radius:22px}
+.phone-scroll{padding:22px;overflow:visible}
+.menu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:8px}
+.menu-grid .item{align-items:flex-start;padding:14px;border:1px solid var(--line);border-radius:14px;background:#fff}
+.menu-grid .item .pr{display:block;color:var(--matcha-d);margin-top:7px}
+.menu-grid .item .customize{margin-top:6px;color:var(--matcha-d);font-weight:700}
+.tabsbar{display:flex;position:static;max-width:760px;margin:12px auto 0;padding:0 12px;gap:8px;background:transparent;border:0}
+.tabsbar button{flex:1;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--paper);font-weight:600}
+.tabsbar button[aria-selected=true]{background:var(--matcha-d);border-color:var(--matcha-d);color:#fff;box-shadow:none}
+.phone .cartbar,.phone .trackbar{position:sticky;bottom:8px;left:auto;right:auto;margin:0 12px 12px;width:calc(100% - 24px)}
+.phone .sheet-bg{position:fixed;inset:0;z-index:40;align-items:flex-end}
+.phone .sheet{width:min(100%,520px);margin-inline:auto;max-height:90vh}
+.focused-order{border:2px solid var(--matcha);border-radius:14px;padding:16px}
+.order-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;margin:12px 0}
+.order-metrics div{background:var(--usucha-l);border-radius:10px;padding:10px}
+.order-metrics small,.order-metrics b{display:block}
+@media(max-width:560px){
+  .stage .col-customer{padding:12px 10px}
+  .phone-scroll{padding:16px}
+  .menu-grid{grid-template-columns:1fr}
+  .p-brand{visibility:visible;width:auto}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<noscript>Bật JavaScript để chạy demo. / Enable JavaScript to run the demo.</noscript>
+<script>/* Kumo Matcha demo — lõi nghiệp vụ (không phụ thuộc giao diện).
+ * Mọi con số trên màn hình đều tính từ state.orders, state.ledger, state.stock.
+ * Tiền là số nguyên VND. Dữ liệu chỉ nằm trên trình duyệt người xem. */
+(function (root) {
+  'use strict';
+
+  const SIZES = {M: {factor: 1, add: 0}, L: {factor: 1.4, add: 8000}};
+  const SUGAR = [0, 30, 50, 70, 100];
+  const ICE = ['less', 'normal', 'more'];
+
+  const INGREDIENTS = [
+    // id, đơn vị, tồn đầu, giá vốn/đơn vị, mức tối thiểu
+    {id: 'matcha', unit: 'g', onHand: 600, avg: 2500, min: 150},
+    {id: 'hojicha', unit: 'g', onHand: 300, avg: 1500, min: 80},
+    {id: 'milk', unit: 'ml', onHand: 6000, avg: 30, min: 1500},
+    {id: 'oat', unit: 'ml', onHand: 2000, avg: 60, min: 500},
+    {id: 'syrup', unit: 'ml', onHand: 2000, avg: 20, min: 400},
+    {id: 'yuzu', unit: 'ml', onHand: 260, avg: 150, min: 150},
+    {id: 'strawberry', unit: 'g', onHand: 800, avg: 120, min: 200},
+    {id: 'foam', unit: 'ml', onHand: 1500, avg: 80, min: 300},
+    {id: 'boba', unit: 'g', onHand: 1500, avg: 40, min: 300},
+    {id: 'redbean', unit: 'g', onHand: 1000, avg: 60, min: 200},
+    {id: 'cup', unit: 'pc', onHand: 300, avg: 1500, min: 50},
+    {id: 'lid', unit: 'pc', onHand: 300, avg: 500, min: 50},
+    {id: 'straw', unit: 'pc', onHand: 300, avg: 200, min: 50},
+  ];
+
+  // Công thức size M. syrup = lượng ở mức đường 100%. milk có thể đổi sang oat.
+  const DRINKS = [
+    {id: 'latte', price: 45000, tags: ['rich'], recipe: {matcha: 3, milk: 150}, syrup: 20, milk: true, hue: '#5b7a34'},
+    {id: 'saltcream', price: 52000, tags: ['rich', 'strong'], recipe: {matcha: 3, milk: 120, foam: 30}, syrup: 20, milk: true, hue: '#466026'},
+    {id: 'usucha', price: 39000, tags: ['strong', 'light', 'lowsugar'], recipe: {matcha: 4}, syrup: 10, milk: false, hue: '#3d5a1f'},
+    {id: 'hojilatte', price: 45000, tags: ['rich'], recipe: {hojicha: 4, milk: 150}, syrup: 20, milk: true, hue: '#8a5a3b'},
+    {id: 'hojistraight', price: 39000, tags: ['strong', 'light', 'lowsugar'], recipe: {hojicha: 5}, syrup: 10, milk: false, hue: '#6e4228'},
+    {id: 'yuzu', price: 49000, tags: ['fruity', 'light'], recipe: {matcha: 2, yuzu: 25}, syrup: 10, milk: false, hue: '#9aa83a'},
+    {id: 'strawberry', price: 52000, tags: ['fruity', 'rich'], recipe: {matcha: 3, milk: 120, strawberry: 40}, syrup: 15, milk: true, hue: '#a8545a'},
+    {id: 'oatlatte', price: 52000, tags: ['rich', 'light', 'lowsugar'], recipe: {matcha: 3, oat: 150}, syrup: 10, milk: false, hue: '#7d8f4e'},
+  ];
+
+  const TOPPINGS = [
+    {id: 'foam', price: 10000, use: {foam: 30}},
+    {id: 'boba', price: 8000, use: {boba: 40}},
+    {id: 'redbean', price: 8000, use: {redbean: 40}},
+    {id: 'shot', price: 12000, use: {matcha: 2}},
+  ];
+  const OAT_SWAP = 10000;
+  const TAGS = ['rich', 'strong', 'light', 'lowsugar', 'fruity'];
+  const SOURCES = ['tiktok', 'facebook', 'instagram', 'google', 'qr', 'referral', 'direct', 'unknown'];
+  const OPENING_CASH = 5000000;
+
+  const FLOW = ['new', 'confirmed', 'brewing', 'ready', 'done'];
+  const MADE = ['brewing', 'ready', 'done'];
+
+  const drinkById = id => DRINKS.find(d => d.id === id);
+  const toppingById = id => TOPPINGS.find(t => t.id === id);
+  const round = n => Math.round(n * 100) / 100;
+
+  function uid(rnd) {
+    const r = rnd || Math.random;
+    return Math.floor(r() * 1e9).toString(36) + Math.floor(r() * 1e9).toString(36);
+  }
+
+  /** Chuẩn hoá cấu hình ly; ném lỗi nếu không hợp lệ (giá chỉ lấy từ menu, không tin số gửi lên). */
+  function cleanLine(raw) {
+    const d = drinkById(raw.drinkId);
+    if (!d) throw new Error('unknown_drink');
+    const size = raw.size === 'L' ? 'L' : 'M';
+    const sugar = SUGAR.includes(Number(raw.sugar)) ? Number(raw.sugar) : 50;
+    const ice = ICE.includes(raw.ice) ? raw.ice : 'normal';
+    const toppings = [...new Set((raw.toppings || []).filter(t => toppingById(t)))];
+    const oat = !!raw.oat && d.milk;
+    const qty = Math.max(1, Math.min(20, Math.floor(Number(raw.qty) || 1)));
+    const note = String(raw.note || '').slice(0, 80);
+    return {drinkId: d.id, size, sugar, ice, toppings, oat, qty, note};
+  }
+
+  function unitPrice(line) {
+    const d = drinkById(line.drinkId);
+    return d.price + SIZES[line.size].add + line.toppings.reduce((s, t) => s + toppingById(t).price, 0) + (line.oat ? OAT_SWAP : 0);
+  }
+
+  /** Định mức nguyên liệu cho 1 ly theo size, đường, topping, đổi sữa. */
+  function usage(line) {
+    const d = drinkById(line.drinkId);
+    const f = SIZES[line.size].factor;
+    const u = {};
+    const add = (k, q) => { u[k] = round((u[k] || 0) + q); };
+    for (const [k, q] of Object.entries(d.recipe)) add(k === 'milk' && line.oat ? 'oat' : k, q * f);
+    if (line.sugar > 0) add('syrup', d.syrup * f * line.sugar / 100);
+    for (const t of line.toppings) for (const [k, q] of Object.entries(toppingById(t).use)) add(k, q);
+    add('cup', 1); add('lid', 1); add('straw', 1);
+    return u;
+  }
+
+  function orderUsage(order) {
+    const u = {};
+    for (const l of order.lines) for (const [k, q] of Object.entries(usage(l))) u[k] = round((u[k] || 0) + q * l.qty);
+    return u;
+  }
+
+  function newState(now) {
+    return {
+      v: 1,
+      createdAt: now,
+      seq: 0,
+      cash: OPENING_CASH,
+      stock: INGREDIENTS.map(i => ({...i})),
+      orders: [],
+      ledger: [],
+      expenses: [],
+      visits: [],
+      firstTouch: null,
+    };
+  }
+
+  const ing = (s, id) => s.stock.find(i => i.id === id);
+
+  function log(s, e, now) {
+    s.ledger.push({id: 'e' + (s.ledger.length + 1), t: now, ...e});
+  }
+
+  function canMake(s, line) {
+    const u = usage(cleanLine({...line, qty: 1}));
+    return Object.entries(u).every(([k, q]) => ing(s, k).onHand >= q);
+  }
+
+  function shortages(s, order) {
+    return Object.entries(orderUsage(order)).filter(([k, q]) => ing(s, k).onHand < q).map(([k]) => k);
+  }
+
+  /** Ghi một lượt truy cập. Nguồn không xác định được thì ghi 'unknown', không tự gán. */
+  function recordVisit(s, source, now) {
+    const src = SOURCES.includes(source) ? source : 'unknown';
+    s.visits.push({t: now, source: src});
+    if (!s.firstTouch) s.firstTouch = src;
+    return src;
+  }
+
+  /**
+   * Tạo đơn. key = khoá chống trùng (tạo khi mở giỏ): gửi lại cùng key → trả về đơn cũ, không tạo thêm.
+   * Giá tính lại từ menu; đơn lưu ảnh chụp giá lúc đặt nên đổi giá menu sau này không ảnh hưởng.
+   */
+  function placeOrder(s, {key, lines, tastes, source, name, pickup}, now) {
+    if (!key) throw new Error('missing_key');
+    const existing = s.orders.find(o => o.key === key);
+    if (existing) return {order: existing, duplicate: true};
+    const clean = (lines || []).map(cleanLine);
+    if (!clean.length) throw new Error('empty_cart');
+    const priced = clean.map(l => ({...l, unit: unitPrice(l), total: unitPrice(l) * l.qty}));
+    s.seq += 1;
+    const order = {
+      id: 'o' + s.seq,
+      key,
+      code: 'K-' + String(s.seq).padStart(4, '0'),
+      createdAt: now,
+      lines: priced,
+      subtotal: priced.reduce((a, l) => a + l.total, 0),
+      discount: 0,
+      total: priced.reduce((a, l) => a + l.total, 0),
+      status: 'new',
+      paid: false,
+      refunded: false,
+      cost: null,
+      deducted: false,
+      waste: false,
+      source: SOURCES.includes(source) ? source : 'unknown',
+      firstTouch: s.firstTouch || (SOURCES.includes(source) ? source : 'unknown'),
+      tastes: (tastes || []).filter(t => TAGS.includes(t)),
+      name: String(name || '').slice(0, 40),
+      pickup: pickup === 15 || pickup === 30 ? pickup : 0,
+      history: [{t: now, a: 'created'}],
+    };
+    s.orders.push(order);
+    log(s, {type: 'order', ref: order.id, amount: order.total}, now);
+    return {order, duplicate: false};
+  }
+
+  /** Trừ kho đúng 1 lần cho đơn; chốt giá vốn theo giá bình quân lúc pha. */
+  function deduct(s, o, now) {
+    if (o.deducted) return;
+    let cost = 0;
+    for (const [k, q] of Object.entries(orderUsage(o))) {
+      const i = ing(s, k);
+      const c = Math.round(q * i.avg);
+      i.onHand = round(i.onHand - q);
+      cost += c;
+      log(s, {type: 'stock_out', ref: o.id, ingredient: k, qty: q, unitCost: i.avg, amount: c}, now);
+    }
+    o.cost = cost;
+    o.deducted = true;
+    log(s, {type: 'cogs', ref: o.id, amount: cost}, now);
+  }
+
+  function advance(s, id, now) {
+    const o = s.orders.find(x => x.id === id);
+    if (!o) throw new Error('no_order');
+    const i = FLOW.indexOf(o.status);
+    if (i < 0 || i === FLOW.length - 1) throw new Error('bad_transition');
+    const next = FLOW[i + 1];
+    if (next === 'brewing') {
+      const miss = shortages(s, o);
+      if (miss.length) { const e = new Error('insufficient_stock'); e.items = miss; throw e; }
+      deduct(s, o, now);
+    }
+    o.status = next;
+    o.history.push({t: now, a: next});
+    if (next === 'done') { o.doneAt = now; log(s, {type: 'revenue', ref: o.id, amount: o.total}, now); }
+    return o;
+  }
+
+  function markPaid(s, id, now) {
+    const o = s.orders.find(x => x.id === id);
+    if (!o) throw new Error('no_order');
+    if (o.paid || o.status === 'cancelled') return o; // không ghi tiền 2 lần
+    o.paid = true;
+    o.paidAt = now;
+    o.history.push({t: now, a: 'paid'});
+    s.cash += o.total;
+    log(s, {type: 'cash_in', ref: o.id, amount: o.total}, now);
+    return o;
+  }
+
+  /** Huỷ trước pha: không đụng kho. Huỷ sau pha: không trả kho, ghi hao hụt. Đã thu tiền: hoàn toàn bộ. */
+  function cancel(s, id, now) {
+    const o = s.orders.find(x => x.id === id);
+    if (!o) throw new Error('no_order');
+    if (o.status === 'done' || o.status === 'cancelled') throw new Error('bad_transition');
+    const wasMade = MADE.includes(o.status);
+    o.status = 'cancelled';
+    o.cancelledAt = now;
+    o.history.push({t: now, a: 'cancelled'});
+    if (wasMade && o.deducted) { o.waste = true; log(s, {type: 'waste', ref: o.id, amount: o.cost}, now); }
+    if (o.paid && !o.refunded) {
+      o.refunded = true;
+      s.cash -= o.total;
+      log(s, {type: 'refund', ref: o.id, amount: o.total}, now);
+    }
+    return o;
+  }
+
+  /** Nhập kho: giá vốn bình quân gia quyền. Không đổi giá vốn đã chốt của đơn cũ. */
+  function receive(s, {ingredient, qty, unitCost}, now) {
+    const i = ing(s, ingredient);
+    const q = Number(qty), c = Number(unitCost);
+    if (!i || !(q > 0) || !(c >= 0)) throw new Error('bad_receive');
+    const base = Math.max(0, i.onHand);
+    i.avg = round((base * i.avg + q * c) / (base + q));
+    i.onHand = round(i.onHand + q);
+    const amount = Math.round(q * c);
+    s.cash -= amount;
+    log(s, {type: 'stock_in', ingredient: i.id, qty: q, unitCost: c, amount}, now);
+    return i;
+  }
+
+  function addExpense(s, {category, amount, source}, now) {
+    const a = Math.round(Number(amount));
+    if (!['marketing', 'staff', 'ops', 'platform', 'delivery'].includes(category) || !(a > 0)) throw new Error('bad_expense');
+    const e = {id: 'x' + (s.expenses.length + 1), t: now, category, amount: a, source: category === 'marketing' && SOURCES.includes(source) ? source : null};
+    s.expenses.push(e);
+    s.cash -= a;
+    log(s, {type: 'expense', ref: e.id, category, source: e.source, amount: a}, now);
+    return e;
+  }
+
+  /** Giá vốn ước tính 1 ly (giá bình quân hiện tại) — dùng cho bảng giá vốn và mô phỏng. */
+  function lineCost(s, line) {
+    const u = usage(cleanLine(line));
+    return Math.round(Object.entries(u).reduce((a, [k, q]) => a + q * ing(s, k).avg, 0));
+  }
+
+  function suggest(tags) {
+    if (!tags.length) return [];
+    return DRINKS.map(d => ({d, hit: d.tags.filter(t => tags.includes(t))}))
+      .filter(x => x.hit.length)
+      .sort((a, b) => b.hit.length - a.hit.length || DRINKS.indexOf(a.d) - DRINKS.indexOf(b.d))
+      .slice(0, 2);
+  }
+
+  const DAY = 86400000;
+  function inPeriod(t, period, now) {
+    if (period === 'all') return true;
+    if (period === 'today') {
+      const vn = x => Math.floor((x + 7 * 3600000) / DAY);
+      return vn(t) === vn(now);
+    }
+    return t > now - 7 * DAY;
+  }
+
+  /** Báo cáo — mọi số đều cộng từ đơn và sổ giao dịch; trả kèm danh sách mục tạo ra từng số để đối chiếu. */
+  function report(s, period, now) {
+    const P = t => inPeriod(t, period, now);
+    const done = s.orders.filter(o => o.status === 'done' && P(o.doneAt));
+    const sum = (a, f) => a.reduce((x, y) => x + f(y), 0);
+    const L = type => s.ledger.filter(e => e.type === type && P(e.t));
+    const revenue = sum(done, o => o.total);
+    const cogs = sum(done, o => o.cost || 0);
+    const waste = sum(L('waste'), e => e.amount);
+    const expenses = L('expense');
+    const expenseTotal = sum(expenses, e => e.amount);
+    const gross = revenue - cogs;
+    const cashIn = sum(L('cash_in'), e => e.amount);
+    const cashOut = sum(L('refund'), e => e.amount) + sum(L('stock_in'), e => e.amount) + expenseTotal;
+    const unpaid = s.orders.filter(o => ['ready', 'done'].includes(o.status) && !o.paid);
+
+    const bySource = {};
+    for (const src of SOURCES) bySource[src] = {visits: 0, orders: 0, revenue: 0, spend: 0};
+    for (const v of s.visits) if (P(v.t)) bySource[v.source].visits++;
+    for (const o of done) { bySource[o.source].orders++; bySource[o.source].revenue += o.total; }
+    for (const e of expenses) if (e.source) bySource[e.source].spend += e.amount;
+
+    const tasteN = s.orders.filter(o => o.tastes.length && P(o.createdAt));
+    const declared = {};
+    for (const t of TAGS) declared[t] = tasteN.filter(o => o.tastes.includes(t)).length;
+    const inferred = {};
+    for (const t of TAGS) inferred[t] = 0;
+    let cups = 0;
+    const drinks = {}, toppings = {}, sizes = {M: 0, L: 0};
+    for (const o of done) for (const l of o.lines) {
+      cups += l.qty;
+      drinks[l.drinkId] = (drinks[l.drinkId] || 0) + l.qty;
+      sizes[l.size] += l.qty;
+      for (const t of l.toppings) toppings[t] = (toppings[t] || 0) + l.qty;
+      for (const t of drinkById(l.drinkId).tags) inferred[t] += l.qty;
+    }
+    return {
+      period, revenue, cogs, gross, margin: revenue ? gross / revenue : 0, waste, expenseTotal,
+      net: gross - waste - expenseTotal, cashIn, cashOut, cashBalance: s.cash,
+      unpaidTotal: sum(unpaid, o => o.total), unpaidCount: unpaid.length,
+      orders: done.length, cups, bySource, declared, tasteSample: tasteN.length, inferred, drinks, toppings, sizes,
+      expenseByCat: expenses.reduce((m, e) => (m[e.category] = (m[e.category] || 0) + e.amount, m), {}),
+    };
+  }
+
+  /** Dữ liệu mẫu cố định: sinh bằng chính các hàm trên, nên kho, tiền, báo cáo luôn khớp nhau. */
+  function seed(now) {
+    let a = 20261206;
+    const rnd = () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+    const pick = arr => arr[Math.floor(rnd() * arr.length)];
+    const s = newState(now - 7 * DAY);
+    const srcPool = ['tiktok', 'tiktok', 'tiktok', 'facebook', 'facebook', 'qr', 'qr', 'direct', 'instagram', 'unknown'];
+    const visitPlan = {tiktok: 64, facebook: 38, qr: 22, direct: 27, instagram: 14, unknown: 9};
+    for (const [src, n] of Object.entries(visitPlan)) for (let i = 0; i < n; i++) s.visits.push({t: now - Math.floor(rnd() * 7 * DAY), source: src});
+    s.firstTouch = null;
+    addExpense(s, {category: 'marketing', amount: 300000, source: 'tiktok'}, now - 5 * DAY);
+    addExpense(s, {category: 'marketing', amount: 150000, source: 'facebook'}, now - 4 * DAY);
+    addExpense(s, {category: 'staff', amount: 400000}, now - 3 * DAY);
+    const N = 22;
+    for (let k = 0; k < N; k++) {
+      const day = 6 - Math.floor(k * 7 / N);
+      const t = now - day * DAY - Math.floor((2 + rnd() * 9) * 3600000);
+      const lines = [];
+      const n = rnd() < 0.3 ? 2 : 1;
+      for (let j = 0; j < n; j++) {
+        const d = pick(DRINKS);
+        lines.push({drinkId: d.id, size: rnd() < 0.4 ? 'L' : 'M', sugar: pick([30, 50, 50, 70, 100]), ice: 'normal',
+          toppings: rnd() < 0.45 ? [pick(TOPPINGS).id] : [], oat: d.milk && rnd() < 0.2, qty: rnd() < 0.15 ? 2 : 1});
+      }
+      const tastes = rnd() < 0.6 ? [...new Set([pick(TAGS), ...(rnd() < 0.5 ? [pick(TAGS)] : [])])] : [];
+      const {order} = placeOrder(s, {key: 'seed' + k, lines, tastes, source: pick(srcPool)}, t);
+      if (k === N - 1) continue; // đơn mới, chờ xác nhận
+      if (k === N - 2) { cancel(s, order.id, t + 120000); continue; } // khách huỷ trước khi pha
+      advance(s, order.id, t + 60000); advance(s, order.id, t + 120000); advance(s, order.id, t + 300000);
+      if (k === N - 3) continue; // pha xong, khách chưa lấy, chưa trả tiền
+      advance(s, order.id, t + 600000);
+      markPaid(s, order.id, t + 610000);
+    }
+    s.seeded = true;
+    s.demo = {};
+    return s;
+  }
+
+  const Core = {SIZES, SUGAR, ICE, INGREDIENTS, DRINKS, TOPPINGS, TAGS, SOURCES, FLOW, OAT_SWAP, OPENING_CASH,
+    drinkById, toppingById, cleanLine, unitPrice, usage, orderUsage, newState, recordVisit, placeOrder, advance,
+    markPaid, cancel, receive, addExpense, lineCost, suggest, report, seed, canMake, shortages, uid, inPeriod};
+  if (typeof module !== 'undefined' && module.exports) module.exports = Core;
+  else root.Core = Core;
+})(this);
+</script>
+<script>/* Từ điển 2 ngôn ngữ. Kiểm thử so khoá vi/en để không sót chữ. */
+(function (root) {
+  const T = {
+    vi: {
+      appTitle: 'Kumo Matcha · demo đặt món & vận hành',
+      demoBadge: 'Dữ liệu demo · thanh toán giả lập',
+      demoNote: 'Dữ liệu nằm trên trình duyệt của bạn, không gửi đi đâu. Không thu tiền thật.',
+      openTikTok: 'Mở bằng link TikTok',
+      openQR: 'Mở bằng QR tại quầy',
+      reset: 'Đặt lại dữ liệu',
+      resetConfirm: 'Bấm lần nữa để đặt lại',
+      tabCustomer: 'Khách', tabLedger: 'Sổ', tabAdmin: 'Chủ quán',
+      // khách
+      cameFrom: 'Bạn đến từ',
+      yourTaste: 'Hôm nay bạn thích vị nào?',
+      suggestFor: 'Hợp với bạn',
+      because: 'khớp',
+      menu: 'Menu',
+      soldOut: 'Tạm hết',
+      from: 'từ',
+      add: 'Thêm',
+      size: 'Size', sugar: 'Đường', ice: 'Đá', toppings: 'Topping', milk: 'Sữa', note: 'Ghi chú', qty: 'Số lượng',
+      notePh: 'Ví dụ: ít đá giúp mình',
+      freshMilk: 'Sữa tươi', oatMilk: 'Sữa yến mạch',
+      iceless: 'Ít', icenormal: 'Vừa', icemore: 'Nhiều',
+      addToCart: 'Thêm vào giỏ',
+      cart: 'Giỏ hàng', cartEmpty: 'Giỏ đang trống. Chọn một món ở menu.',
+      items: 'món', total: 'Tổng',
+      viewCart: 'Xem giỏ',
+      name: 'Tên để gọi món', namePh: 'Không bắt buộc',
+      pickup: 'Nhận lúc', asap: 'Sớm nhất', in15: 'Sau 15 phút', in30: 'Sau 30 phút',
+      placeOrder: 'Đặt đơn',
+      placing: 'Đang gửi…',
+      remove: 'Bỏ',
+      orderPlaced: 'Đã nhận đơn',
+      orderCode: 'Mã đơn',
+      payDemo: 'Thanh toán (giả lập)',
+      paidDemo: 'Đã thanh toán (giả lập)',
+      backToMenu: 'Về menu',
+      yourOrder: 'Đơn của bạn',
+      close: 'Đóng',
+      dupSaved: 'Đơn này đã gửi rồi, không tạo thêm đơn mới.',
+      // trạng thái
+      st_new: 'Đơn mới', st_confirmed: 'Đã xác nhận', st_brewing: 'Đang pha', st_ready: 'Sẵn sàng', st_done: 'Hoàn thành', st_cancelled: 'Đã huỷ',
+      act_confirmed: 'Xác nhận', act_brewing: 'Bắt đầu pha', act_ready: 'Pha xong', act_done: 'Hoàn thành',
+      act_cancel: 'Huỷ đơn', act_paid: 'Đã nhận tiền',
+      h_created: 'Khách đặt', h_paid: 'Nhận tiền (giả lập)', h_cancelled: 'Huỷ',
+      unpaid: 'Chưa thanh toán', paid: 'Đã thanh toán', refunded: 'Đã hoàn tiền',
+      // sổ
+      ledger: 'Sổ giao dịch',
+      ledgerHint: 'Mỗi thao tác in thêm một dòng. Mọi số trong báo cáo cộng từ sổ này.',
+      tryTitle: 'Thử trong 2 phút',
+      step1: 'Mở menu bằng link TikTok',
+      step2: 'Chọn gu, thêm một ly vào giỏ',
+      step3: 'Đặt đơn, xem mã đơn',
+      step4: 'Chủ quán xác nhận và bắt đầu pha: kho giảm, giá vốn được chốt',
+      step5: 'Hoàn thành đơn và nhận tiền giả lập',
+      step6: 'Mở Báo cáo: doanh thu, nguồn TikTok, khẩu vị đã cập nhật',
+      e_order: 'Đơn mới', e_stock_out: 'Xuất kho', e_cogs: 'Chốt giá vốn', e_revenue: 'Ghi doanh thu', e_cash_in: 'Tiền vào',
+      e_refund: 'Hoàn tiền', e_waste: 'Hao hụt', e_stock_in: 'Nhập kho', e_expense: 'Chi phí',
+      // quản lý
+      aOrders: 'Đơn hàng', aStock: 'Kho & giá vốn', aReport: 'Báo cáo',
+      fActive: 'Đang làm', fDone: 'Đã xong', fAll: 'Tất cả',
+      noOrders: 'Chưa có đơn ở mục này.',
+      cost: 'Giá vốn', costLocked: 'chốt lúc pha', margin: 'Lãi gộp',
+      source: 'Nguồn', firstTouch: 'chạm đầu',
+      history: 'Lịch sử thao tác',
+      tastesPicked: 'Gu khách chọn',
+      needStock: 'Không đủ nguyên liệu để pha',
+      ingredient: 'Nguyên liệu', onHand: 'Tồn', avgCost: 'Giá vốn bq', minLevel: 'Tối thiểu',
+      low: 'Sắp hết',
+      receive: 'Nhập kho', receiveQty: 'Số lượng', receiveCost: 'Giá nhập / đơn vị',
+      receiveBtn: 'Ghi nhập kho',
+      received: 'Đã nhập kho, giá vốn bình quân cập nhật.',
+      costTable: 'Giá vốn từng món (size M, 50% đường)',
+      price: 'Giá bán', costRatio: 'Tỷ lệ giá vốn',
+      costMethod: 'Phương pháp: bình quân gia quyền. Mỗi lần nhập, giá vốn = (tồn × giá cũ + nhập × giá mới) ÷ tổng. Đơn đã pha giữ nguyên giá vốn đã chốt.',
+      pToday: 'Hôm nay', p7d: '7 ngày', pAll: 'Tất cả',
+      kRevenue: 'Doanh thu', kCogs: 'Giá vốn hàng bán', kGross: 'Lãi gộp', kWaste: 'Hao hụt',
+      kExpense: 'Chi phí', kNet: 'Lãi sau chi phí', kCashIn: 'Tiền vào', kCashOut: 'Tiền ra', kBalance: 'Số dư tiền', kUnpaid: 'Chưa thu',
+      revVsCash: 'Doanh thu ghi khi đơn hoàn thành; tiền ghi khi khách trả. Hai số này khác nhau là bình thường.',
+      ordersN: 'đơn', cupsN: 'ly',
+      bySource: 'Khách đến từ đâu',
+      visits: 'Lượt xem', convRate: 'Chuyển đổi', spend: 'Chi quảng cáo', roas: 'ROAS',
+      roasNote: 'ROAS = doanh thu ÷ chi quảng cáo của nguồn đó; chỉ hiện khi nguồn có ít nhất 5 đơn.',
+      tasteTitle: 'Khẩu vị',
+      declared: 'Gu khách tự chọn', inferred: 'Gu suy ra từ món đã mua',
+      sample: 'cỡ mẫu',
+      smallSample: 'Mẫu dưới 30: mới là tín hiệu, chưa đủ để kết luận.',
+      topDrinks: 'Món bán chạy', topToppings: 'Topping phổ biến',
+      addExpense: 'Thêm chi phí', expAmount: 'Số tiền', expCat: 'Loại', expSource: 'Kênh',
+      expAdded: 'Đã ghi chi phí. Báo cáo đã cập nhật.',
+      c_marketing: 'Marketing', c_staff: 'Nhân sự', c_ops: 'Vận hành', c_platform: 'Phí nền tảng', c_delivery: 'Vận chuyển',
+      drill: 'Các dòng tạo ra số này', drillClose: 'Ẩn chi tiết',
+      none: 'Chưa có',
+      // gu
+      t_rich: 'Béo', t_strong: 'Đậm vị', t_light: 'Thanh nhẹ', t_lowsugar: 'Ít ngọt', t_fruity: 'Trái cây',
+      // nguồn
+      s_tiktok: 'TikTok', s_facebook: 'Facebook', s_instagram: 'Instagram', s_google: 'Google', s_qr: 'QR tại quầy', s_referral: 'Giới thiệu', s_direct: 'Truy cập trực tiếp', s_unknown: 'Không xác định',
+      // món
+      d_latte: 'Matcha Latte', dd_latte: 'Matcha Uji đánh tay, sữa tươi',
+      d_saltcream: 'Matcha Kem Muối', dd_saltcream: 'Lớp kem muối mặn nhẹ trên matcha latte',
+      d_usucha: 'Usucha', dd_usucha: 'Matcha pha nước, đậm và thanh',
+      d_hojilatte: 'Hojicha Latte', dd_hojilatte: 'Trà rang thơm khói, sữa tươi',
+      d_hojistraight: 'Hojicha Nguyên Bản', dd_hojistraight: 'Hojicha pha nước, ấm vị rang',
+      d_yuzu: 'Matcha Yuzu', dd_yuzu: 'Matcha trên nền yuzu chua nhẹ',
+      d_strawberry: 'Matcha Dâu', dd_strawberry: 'Sốt dâu nhà nấu, matcha latte',
+      d_oatlatte: 'Matcha Yến Mạch', dd_oatlatte: 'Sữa yến mạch, ít ngọt sẵn',
+      tp_foam: 'Kem muối', tp_boba: 'Trân châu', tp_redbean: 'Đậu đỏ', tp_shot: 'Thêm shot matcha',
+      i_matcha: 'Matcha', i_hojicha: 'Hojicha', i_milk: 'Sữa tươi', i_oat: 'Sữa yến mạch', i_syrup: 'Syrup đường', i_yuzu: 'Sốt yuzu',
+      i_strawberry: 'Sốt dâu', i_foam: 'Kem muối', i_boba: 'Trân châu', i_redbean: 'Đậu đỏ', i_cup: 'Ly', i_lid: 'Nắp', i_straw: 'Ống hút',
+      u_g: 'g', u_ml: 'ml', u_pc: 'cái',
+      err_insufficient_stock: 'Không đủ nguyên liệu: ',
+      err_generic: 'Thao tác không hợp lệ ở trạng thái này.',
+      storageOff: 'Trình duyệt chặn lưu dữ liệu, demo chạy tạm trong phiên này.',
+      footer: 'Demo độc lập, không kết nối hệ thống bán hàng thật nào. Không phải phần mềm kế toán.',
+    },
+    en: {
+      appTitle: 'Kumo Matcha · ordering & operations demo',
+      demoBadge: 'Demo data · simulated payments',
+      demoNote: 'Data stays in your browser and is never sent anywhere. No real money is charged.',
+      openTikTok: 'Open via TikTok link',
+      openQR: 'Open via in-store QR',
+      reset: 'Reset data',
+      resetConfirm: 'Click again to reset',
+      tabCustomer: 'Customer', tabLedger: 'Ledger', tabAdmin: 'Owner',
+      cameFrom: 'You came from',
+      yourTaste: 'What are you in the mood for?',
+      suggestFor: 'Picked for you',
+      because: 'matches',
+      menu: 'Menu',
+      soldOut: 'Sold out',
+      from: 'from',
+      add: 'Add',
+      size: 'Size', sugar: 'Sugar', ice: 'Ice', toppings: 'Toppings', milk: 'Milk', note: 'Note', qty: 'Quantity',
+      notePh: 'e.g. light ice please',
+      freshMilk: 'Fresh milk', oatMilk: 'Oat milk',
+      iceless: 'Less', icenormal: 'Normal', icemore: 'Extra',
+      addToCart: 'Add to cart',
+      cart: 'Cart', cartEmpty: 'Your cart is empty. Pick a drink from the menu.',
+      items: 'items', total: 'Total',
+      viewCart: 'View cart',
+      name: 'Name for pickup', namePh: 'Optional',
+      pickup: 'Pick up', asap: 'As soon as possible', in15: 'In 15 minutes', in30: 'In 30 minutes',
+      placeOrder: 'Place order',
+      placing: 'Sending…',
+      remove: 'Remove',
+      orderPlaced: 'Order received',
+      orderCode: 'Order code',
+      payDemo: 'Pay (simulated)',
+      paidDemo: 'Paid (simulated)',
+      backToMenu: 'Back to menu',
+      yourOrder: 'Your order',
+      close: 'Close',
+      dupSaved: 'This order was already sent. No duplicate was created.',
+      st_new: 'New', st_confirmed: 'Confirmed', st_brewing: 'Brewing', st_ready: 'Ready', st_done: 'Completed', st_cancelled: 'Cancelled',
+      act_confirmed: 'Confirm', act_brewing: 'Start brewing', act_ready: 'Mark ready', act_done: 'Complete',
+      act_cancel: 'Cancel order', act_paid: 'Payment received',
+      h_created: 'Customer ordered', h_paid: 'Paid (simulated)', h_cancelled: 'Cancelled',
+      unpaid: 'Unpaid', paid: 'Paid', refunded: 'Refunded',
+      ledger: 'Ledger',
+      ledgerHint: 'Every action prints a line. Every report number adds up from this ledger.',
+      tryTitle: 'Try it in 2 minutes',
+      step1: 'Open the menu via the TikTok link',
+      step2: 'Pick a taste, add a drink to the cart',
+      step3: 'Place the order, see the order code',
+      step4: 'As owner, confirm and start brewing: stock drops, cost is locked',
+      step5: 'Complete the order and take the simulated payment',
+      step6: 'Open Reports: revenue, TikTok source and taste data updated',
+      e_order: 'New order', e_stock_out: 'Stock out', e_cogs: 'Cost locked', e_revenue: 'Revenue recorded', e_cash_in: 'Cash in',
+      e_refund: 'Refund', e_waste: 'Waste', e_stock_in: 'Stock in', e_expense: 'Expense',
+      aOrders: 'Orders', aStock: 'Stock & cost', aReport: 'Reports',
+      fActive: 'In progress', fDone: 'Finished', fAll: 'All',
+      noOrders: 'No orders here yet.',
+      cost: 'Cost', costLocked: 'locked at brewing', margin: 'Gross profit',
+      source: 'Source', firstTouch: 'first touch',
+      history: 'Activity log',
+      tastesPicked: 'Tastes chosen',
+      needStock: 'Not enough stock to brew',
+      ingredient: 'Ingredient', onHand: 'On hand', avgCost: 'Avg cost', minLevel: 'Minimum',
+      low: 'Low',
+      receive: 'Receive stock', receiveQty: 'Quantity', receiveCost: 'Unit cost',
+      receiveBtn: 'Record receipt',
+      received: 'Stock received. Average cost updated.',
+      costTable: 'Cost per drink (size M, 50% sugar)',
+      price: 'Price', costRatio: 'Cost ratio',
+      costMethod: 'Method: weighted average. On each receipt, cost = (on hand × old cost + received × new cost) ÷ total. Brewed orders keep the cost locked at brewing.',
+      pToday: 'Today', p7d: '7 days', pAll: 'All time',
+      kRevenue: 'Revenue', kCogs: 'Cost of goods sold', kGross: 'Gross profit', kWaste: 'Waste',
+      kExpense: 'Expenses', kNet: 'Profit after expenses', kCashIn: 'Cash in', kCashOut: 'Cash out', kBalance: 'Cash balance', kUnpaid: 'Uncollected',
+      revVsCash: 'Revenue is recorded when an order completes; cash when the customer pays. It is normal for them to differ.',
+      ordersN: 'orders', cupsN: 'cups',
+      bySource: 'Where customers come from',
+      visits: 'Visits', convRate: 'Conversion', spend: 'Ad spend', roas: 'ROAS',
+      roasNote: 'ROAS = revenue ÷ ad spend for that source; shown only once the source has at least 5 orders.',
+      tasteTitle: 'Taste',
+      declared: 'Tastes customers chose', inferred: 'Tastes inferred from purchases',
+      sample: 'sample',
+      smallSample: 'Sample under 30: a signal, not yet a conclusion.',
+      topDrinks: 'Best sellers', topToppings: 'Popular toppings',
+      addExpense: 'Add expense', expAmount: 'Amount', expCat: 'Type', expSource: 'Channel',
+      expAdded: 'Expense recorded. Reports updated.',
+      c_marketing: 'Marketing', c_staff: 'Staff', c_ops: 'Operations', c_platform: 'Platform fees', c_delivery: 'Delivery',
+      drill: 'Lines behind this number', drillClose: 'Hide details',
+      none: 'None yet',
+      t_rich: 'Creamy', t_strong: 'Bold', t_light: 'Light', t_lowsugar: 'Less sweet', t_fruity: 'Fruity',
+      s_tiktok: 'TikTok', s_facebook: 'Facebook', s_instagram: 'Instagram', s_google: 'Google', s_qr: 'In-store QR', s_referral: 'Referral', s_direct: 'Direct', s_unknown: 'Unknown',
+      d_latte: 'Matcha Latte', dd_latte: 'Hand-whisked Uji matcha, fresh milk',
+      d_saltcream: 'Salted Cream Matcha', dd_saltcream: 'Lightly salted cream over matcha latte',
+      d_usucha: 'Usucha', dd_usucha: 'Matcha with water, bold and clean',
+      d_hojilatte: 'Hojicha Latte', dd_hojilatte: 'Roasted tea, smoky and mellow, fresh milk',
+      d_hojistraight: 'Hojicha Classic', dd_hojistraight: 'Hojicha with water, warm roasted notes',
+      d_yuzu: 'Yuzu Matcha', dd_yuzu: 'Matcha over bright, tart yuzu',
+      d_strawberry: 'Strawberry Matcha', dd_strawberry: 'House strawberry sauce, matcha latte',
+      d_oatlatte: 'Oat Matcha', dd_oatlatte: 'Oat milk, lightly sweet by default',
+      tp_foam: 'Salted cream', tp_boba: 'Boba', tp_redbean: 'Red bean', tp_shot: 'Extra matcha shot',
+      i_matcha: 'Matcha', i_hojicha: 'Hojicha', i_milk: 'Fresh milk', i_oat: 'Oat milk', i_syrup: 'Sugar syrup', i_yuzu: 'Yuzu sauce',
+      i_strawberry: 'Strawberry sauce', i_foam: 'Salted cream', i_boba: 'Boba', i_redbean: 'Red bean', i_cup: 'Cup', i_lid: 'Lid', i_straw: 'Straw',
+      u_g: 'g', u_ml: 'ml', u_pc: 'pcs',
+      err_insufficient_stock: 'Not enough stock: ',
+      err_generic: 'That action is not allowed in this state.',
+      storageOff: 'Your browser blocks saving, so the demo runs for this session only.',
+      footer: 'Standalone demo, not connected to any live sales system. Not accounting software.',
+    },
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = T;
+  else root.I18N = T;
+})(this);
+</script>
+<script>/* Kumo Matcha demo — giao diện. Gọi Core cho mọi nghiệp vụ; không tự tính tiền ở đây. */
+(function () {
+  'use strict';
+  const C = window.Core, I = window.I18N;
+  const KEY = 'kumo-demo-v1';
+  let storageOk = true;
+
+  function load() {
+    try { const raw = localStorage.getItem(KEY); if (raw) return JSON.parse(raw); } catch (e) { storageOk = false; }
+    return C.seed(Date.now());
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { storageOk = false; }
+  }
+
+  let S = load();
+  S.demo = S.demo || {};
+  const params = new URLSearchParams(location.search);
+  const ui = {
+    lang: (() => { let v = null; try { v = localStorage.getItem(KEY + '-lang'); } catch (e) {} return v || ((navigator.language || '').toLowerCase().startsWith('vi') ? 'vi' : 'en'); })(),
+    tab: 'customer', admin: 'orders', focusedOrder: null, filter: 'active', period: '7d',
+    tastes: [], sheet: null, cart: {key: null, lines: []}, track: null, open: {}, drill: null,
+    source: 'direct', placing: false, resetArm: false, seenLedger: S.ledger.length, recv: {ingredient: 'matcha'},
+    exp: {category: 'marketing', source: 'tiktok', amount: ''},
+  };
+  if (params.get('lang') === 'en' || params.get('lang') === 'vi') ui.lang = params.get('lang');
+
+  function detectSource() {
+    const u = (params.get('utm_source') || '').toLowerCase();
+    if (u) return C.SOURCES.includes(u) ? u : 'unknown';
+    const r = document.referrer;
+    if (!r) return 'direct';
+    try {
+      const h = new URL(r).hostname;
+      if (h === location.hostname) return 'direct';
+      if (/tiktok/.test(h)) return 'tiktok';
+      if (/facebook|fb\.|messenger/.test(h)) return 'facebook';
+      if (/instagram/.test(h)) return 'instagram';
+      if (/google\./.test(h)) return 'google';
+      return 'referral';
+    } catch (e) { return 'unknown'; }
+  }
+  ui.source = C.recordVisit(S, detectSource(), Date.now());
+  if (ui.source === 'tiktok') S.demo.tiktok = true;
+  save();
+
+  // ---------- tiện ích ----------
+  const t = k => (I[ui.lang][k] !== undefined ? I[ui.lang][k] : k);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const money = n => new Intl.NumberFormat(ui.lang === 'vi' ? 'vi-VN' : 'en-US').format(Math.round(n)) + (ui.lang === 'vi' ? 'đ' : '\u00a0₫');
+  const nOrd = n => n + ' ' + (ui.lang === 'en' && n === 1 ? 'order' : t('ordersN'));
+  const neg = n => (Math.round(n) ? '−' : '') + money(n);
+  const pct = x => (x * 100).toFixed(1).replace('.', ui.lang === 'vi' ? ',' : '.') + '%';
+  const qtyFmt = n => new Intl.NumberFormat(ui.lang === 'vi' ? 'vi-VN' : 'en-US', {maximumFractionDigits: 1}).format(n);
+  const pad = n => String(n).padStart(2, '0');
+  const hm = ms => { const d = new Date(ms); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+  const dm = ms => { const d = new Date(ms); return pad(d.getDate()) + '/' + pad(d.getMonth() + 1); };
+  const when = ms => (new Date(ms).toDateString() === new Date().toDateString() ? hm(ms) : dm(ms) + ' ' + hm(ms));
+  const dname = id => t('d_' + id);
+  const iname = id => t('i_' + id);
+  const unit = id => t('u_' + C.INGREDIENTS.find(i => i.id === id).unit);
+  const orderBy = id => S.orders.find(o => o.id === id);
+  let toastTimer;
+  function toast(msg) {
+    let el = document.querySelector('.toast');
+    if (!el) { el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+    el.textContent = msg;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.remove(), 3200);
+  }
+  function lineDesc(l) {
+    const bits = [l.size, t('sugar') + ' ' + l.sugar + '%', t('ice') + ' ' + t('ice' + l.ice).toLowerCase()];
+    if (l.oat) bits.push(t('oatMilk'));
+    for (const tp of l.toppings) bits.push('+ ' + t('tp_' + tp));
+    return bits.join(', ');
+  }
+
+  // ---------- khách ----------
+  const viewText = (english, vietnamese) => ui.lang === 'en' ? english : vietnamese;
+
+  function renderCustomer() {
+    const sug = C.suggest(ui.tastes);
+    const cartN = ui.cart.lines.reduce((a, l) => a + l.qty, 0);
+    const cartT = ui.cart.lines.reduce((a, l) => a + C.unitPrice(C.cleanLine(l)) * l.qty, 0);
+    const tracked = ui.track && orderBy(ui.track);
+    let h = `<div class="phone"><div class="phone-scroll" id="ps">
+      <div class="p-head"><div class="p-brand"><span class="kanji" aria-hidden="true">雲</span><b>Kumo Matcha</b></div>
+      <span class="src-chip">${t('cameFrom')}: <b>${t('s_' + ui.source)}</b></span></div>
+      <p class="p-title">${t('yourTaste')}</p>
+      <div class="chips" role="group" aria-label="${t('yourTaste')}">${C.TAGS.map(g => `<button class="chip" data-act="taste" data-v="${g}" aria-pressed="${ui.tastes.includes(g)}">${t('t_' + g)}</button>`).join('')}</div>`;
+    if (sug.length) {
+      h += `<div class="suggest"><h3>${t('suggestFor')}</h3>${sug.map(x => `<button class="sg" data-act="open" data-v="${x.d.id}"><span class="cup sm" style="--h:${x.d.hue}"></span><span><b>${dname(x.d.id)}</b><small>${t('because')}: ${x.hit.map(g => t('t_' + g)).join(', ')}</small></span></button>`).join('')}</div>`;
+    }
+    h += `<p class="menu-h">${t('menu')}</p><div class="menu-grid">`;
+    for (const d of C.DRINKS) {
+      const ok = C.canMake(S, {drinkId: d.id, size: 'M', sugar: 50, toppings: []});
+      h += `<button class="item" data-act="open" data-v="${d.id}" ${ok ? '' : 'disabled'}><span class="cup" style="--h:${d.hue}"></span>
+        <span class="meta"><b>${dname(d.id)}</b><small>${ok ? t('dd_' + d.id) : t('soldOut')}</small><span class="pr num">${money(d.price)}</span>${ok ? `<small class="customize">${viewText('Customize', 'Tuỳ chỉnh')}</small>` : ''}</span></button>`;
+    }
+    h += `</div></div>`;
+    if (tracked && !ui.sheet) h += `<button class="trackbar" data-act="track"><span>${t('yourOrder')} ${tracked.code}</span><span>${t('st_' + tracked.status)}</span></button>`;
+    else if (cartN && !ui.sheet) h += `<button class="cartbar" data-act="cart"><span class="n">${cartN}</span>${t('viewCart')}<span class="t num">${money(cartT)}</span></button>`;
+    if (ui.sheet) h += `<div class="sheet-bg" data-act="closebg"><div class="sheet ${ui.sheetAnim ? 'anim' : ''}" role="dialog" aria-modal="true">${sheetHtml()}</div></div>`;
+    h += `</div>`;
+    return h;
+  }
+
+  function sheetHtml() {
+    const sh = ui.sheet;
+    if (sh.type === 'custom') {
+      const d = C.drinkById(sh.cfg.drinkId), cfg = sh.cfg;
+      const price = C.unitPrice(C.cleanLine(cfg)) * cfg.qty;
+      const seg = (name, vals, label) => `<div class="seg">${vals.map(v => `<button data-act="cfg" data-k="${name}" data-v="${v[0]}" aria-pressed="${String(cfg[name]) === String(v[0])}">${v[1]}</button>`).join('')}</div>`;
+      return `<button class="x" data-act="close" aria-label="${t('close')}">×</button><h2>${dname(d.id)}</h2><p style="margin:4px 0 0;color:var(--ink2);font-size:13.5px">${t('dd_' + d.id)}</p>
+        <div class="opt"><span class="lbl">${t('size')}</span>${seg('size', [['M', 'M'], ['L', 'L <small>+' + money(8000) + '</small>']])}</div>
+        ${d.milk ? `<div class="opt"><span class="lbl">${t('milk')}</span>${seg('oat', [['false', t('freshMilk')], ['true', t('oatMilk') + ' <small>+' + money(C.OAT_SWAP) + '</small>']])}</div>` : ''}
+        <div class="opt"><span class="lbl">${t('sugar')}</span>${seg('sugar', C.SUGAR.map(v => [v, v + '%']))}</div>
+        <div class="opt"><span class="lbl">${t('ice')}</span>${seg('ice', C.ICE.map(v => [v, t('ice' + v)]))}</div>
+        <div class="opt"><span class="lbl">${t('toppings')}</span><div class="seg">${C.TOPPINGS.map(tp => `<button data-act="topping" data-v="${tp.id}" aria-pressed="${cfg.toppings.includes(tp.id)}">${t('tp_' + tp.id)} <small>+${money(tp.price)}</small></button>`).join('')}</div></div>
+        <div class="opt"><label for="note">${t('note')}</label><input id="note" class="field" maxlength="80" data-in="note" placeholder="${t('notePh')}" value="${esc(cfg.note || '')}"></div>
+        <div class="opt"><span class="lbl">${t('qty')}</span><div class="qty"><button data-act="q" data-v="-1" aria-label="-">−</button><b class="num">${cfg.qty}</b><button data-act="q" data-v="1" aria-label="+">+</button></div></div>
+        <button class="btn primary go" data-act="addcart">${t('addToCart')} · <span class="num">${money(price)}</span></button>`;
+    }
+    if (sh.type === 'cart') {
+      const lines = ui.cart.lines;
+      if (!lines.length) return `<button class="x" data-act="close" aria-label="${t('close')}">×</button><h2>${t('cart')}</h2><p>${t('cartEmpty')}</p>`;
+      const total = lines.reduce((a, l) => a + C.unitPrice(C.cleanLine(l)) * l.qty, 0);
+      return `<button class="x" data-act="close" aria-label="${t('close')}">×</button><h2>${t('cart')}</h2>
+        ${lines.map((l, i) => `<div class="cline"><span class="cup sm" style="--h:${C.drinkById(l.drinkId).hue}"></span><div class="meta"><b>${l.qty} × ${dname(l.drinkId)}</b><small>${lineDesc(C.cleanLine(l))}</small>${l.note ? `<small>“${esc(l.note)}”</small>` : ''}<button class="rm" data-act="rmline" data-v="${i}">${t('remove')}</button></div><b class="num">${money(C.unitPrice(C.cleanLine(l)) * l.qty)}</b></div>`).join('')}
+        <div class="opt"><label for="cname">${t('name')}</label><input id="cname" class="field" maxlength="40" data-in="name" placeholder="${t('namePh')}" value="${esc(ui.cart.name || '')}"></div>
+        <div class="opt"><span class="lbl">${t('pickup')}</span><div class="seg">${[[0, 'asap'], [15, 'in15'], [30, 'in30']].map(([v, k]) => `<button data-act="pickup" data-v="${v}" aria-pressed="${(ui.cart.pickup || 0) === v}">${t(k)}</button>`).join('')}</div></div>
+        <div class="totalrow"><span>${t('total')}</span><span class="num">${money(total)}</span></div>
+        <button class="btn primary go" data-act="place" ${ui.placing ? 'disabled' : ''}>${ui.placing ? t('placing') : t('placeOrder')}</button>`;
+    }
+    if (sh.type === 'track') {
+      const o = orderBy(ui.track);
+      if (!o) return '';
+      const flow = C.FLOW;
+      const idx = flow.indexOf(o.status);
+      return `<button class="x" data-act="close" aria-label="${t('close')}">×</button><h2>${o.status === 'cancelled' ? t('st_cancelled') : t('orderPlaced')}</h2>
+        <p style="margin:10px 0 0;color:var(--ink2);font-size:13px">${t('orderCode')}</p><p class="code num">${o.code}</p>
+        ${o.status === 'cancelled' ? '' : `<ol class="steps">${flow.map((s, i) => `<li class="${i <= idx ? 'on' : ''} ${i === idx ? 'now' : ''}"><span class="dot"></span>${t('st_' + s)}</li>`).join('')}</ol>`}
+        <div class="totalrow"><span>${t('total')}</span><span class="num">${money(o.total)}</span></div>
+        <p style="margin:6px 0 0;font-size:13px;color:var(--ink2)">${o.refunded ? t('refunded') : o.paid ? t('paidDemo') : t('unpaid')}</p>
+        ${!o.paid && o.status !== 'cancelled' ? `<button class="btn primary go" data-act="paycust">${t('payDemo')}</button>` : ''}
+        <button class="btn primary go" data-act="showOrder">${viewText('See this order in the dashboard', 'Xem đơn này trong bảng quản lý')}</button>
+        <button class="btn go" data-act="newcart" style="margin-top:8px">${t('backToMenu')}</button>`;
+    }
+    return '';
+  }
+
+  // ---------- sổ ----------
+  function entryView(e) {
+    const o = e.ref && e.ref[0] === 'o' ? orderBy(e.ref) : null;
+    const code = o ? o.code : '';
+    let detail = code, cls = 'neutral', sign = '';
+    switch (e.type) {
+      case 'order': cls = 'neutral'; detail = code + (o ? ' · ' + t('s_' + o.source) : ''); break;
+      case 'stock_out': cls = 'minus'; sign = '−'; detail = `${code} · ${iname(e.ingredient)} −${qtyFmt(e.qty)}${unit(e.ingredient)}`; break;
+      case 'cogs': detail = code; break;
+      case 'revenue': cls = 'plus'; sign = '+'; break;
+      case 'cash_in': cls = 'plus'; sign = '+'; break;
+      case 'refund': cls = 'minus'; sign = '−'; break;
+      case 'waste': cls = 'minus'; sign = '−'; break;
+      case 'stock_in': cls = 'minus'; sign = '−'; detail = `${iname(e.ingredient)} +${qtyFmt(e.qty)}${unit(e.ingredient)}`; break;
+      case 'expense': cls = 'minus'; sign = '−'; detail = t('c_' + e.category) + (e.source ? ' · ' + t('s_' + e.source) : ''); break;
+    }
+    return {detail, cls, sign};
+  }
+  function renderLedger() {
+    const o = S.demo.order ? orderBy(S.demo.order) : null;
+    const done = [
+      !!S.demo.tiktok, !!S.demo.added, !!o,
+      !!(o && o.deducted), !!(o && o.status === 'done' && o.paid), !!(S.demo.report && o && o.status === 'done' && o.paid),
+    ];
+    // gộp các dòng xuất kho của cùng một đơn thành 1 dòng cho dễ đọc; số liệu gốc vẫn giữ từng dòng
+    const groups = [];
+    S.ledger.forEach((e, idx) => {
+      const g = groups[groups.length - 1];
+      if (e.type === 'stock_out' && g && g.e.type === 'stock_out' && g.e.ref === e.ref && g.e.t === e.t) { g.parts.push(e); g.amount += e.amount; g.idx = idx; }
+      else groups.push({e, parts: [e], amount: e.amount, idx});
+    });
+    const items = groups.slice(-50).reverse();
+    let h = `<div class="tape-wrap"><section class="try" aria-label="${t('tryTitle')}"><h2>${t('tryTitle')}</h2><ol>
+      ${[1, 2, 3, 4, 5, 6].map((n, i) => `<li class="${done[i] ? 'done' : ''}">${t('step' + n)}</li>`).join('')}</ol>
+      ${S.demo.tiktok ? '' : `<button class="btn" data-act="viaTikTok" style="margin-top:8px">${t('openTikTok')}</button>`}</section>
+      <div class="tape-title"><h2>${t('ledger')}</h2><span class="srcp num">${S.ledger.length}</span></div>
+      <p class="tape-hint">${t('ledgerHint')}</p><div class="tape" aria-live="polite">`;
+    const firstNew = ui.seenLedger;
+    for (const g of items) {
+      const e = g.e;
+      let v = entryView(e);
+      if (g.parts.length > 1) {
+        const o = orderBy(e.ref);
+        v = {cls: 'minus', sign: '−', detail: (o ? o.code + ' · ' : '') + g.parts.filter(p => !['cup', 'lid', 'straw'].includes(p.ingredient)).map(p => `${iname(p.ingredient)} −${qtyFmt(p.qty)}${unit(p.ingredient)}`).join(', ') + ` · +${g.parts.filter(p => ['cup', 'lid', 'straw'].includes(p.ingredient)).length} ${ui.lang === 'vi' ? 'bao bì' : 'packaging'}`};
+      }
+      h += `<div class="tl ${g.idx >= firstNew ? 'fresh' : ''}"><time class="num">${hm(e.t)}</time><span class="what"><b>${t('e_' + e.type)}</b><small>${esc(v.detail)}</small></span><span class="amt num ${v.cls}">${v.sign}${money(g.amount)}</span></div>`;
+    }
+    h += `</div></div>`;
+    ui.seenLedger = S.ledger.length;
+    return h;
+  }
+
+  // ---------- quản lý ----------
+  function renderAdmin() {
+    let h = `<div class="atabs" role="tablist">${[['orders', 'aOrders'], ['stock', 'aStock'], ['report', 'aReport']].map(([k, l]) => `<button role="tab" data-act="atab" data-v="${k}" aria-selected="${ui.admin === k}">${t(l)}</button>`).join('')}</div>`;
+    if (ui.admin === 'orders') h += ordersHtml();
+    if (ui.admin === 'stock') h += stockHtml();
+    if (ui.admin === 'report') h += reportHtml();
+    h += `<p class="foot">${t('footer')}</p>`;
+    return h;
+  }
+
+  function ordersHtml() {
+    const active = o => !['done', 'cancelled'].includes(o.status);
+    const focused = ui.focusedOrder && orderBy(ui.focusedOrder);
+    const list = focused ? [focused] : S.orders.filter(o => ui.filter === 'all' || (ui.filter === 'active' ? active(o) : !active(o))).slice().reverse();
+    let h = `<div class="filters">${[['active', 'fActive'], ['finished', 'fDone'], ['all', 'fAll']].map(([k, l]) => `<button data-act="filter" data-v="${k}" aria-pressed="${ui.filter === k}">${t(l)} <span class="num">${S.orders.filter(o => k === 'all' || (k === 'active' ? active(o) : !active(o))).length}</span></button>`).join('')}</div>`;
+    if (focused) h = `<button class="btn" data-act="clearFocus">${viewText('Back to all orders', 'Về danh sách đơn')}</button>`;
+    if (!list.length) return h + `<p>${t('noOrders')}</p>`;
+    for (const o of list) {
+      const i = C.FLOW.indexOf(o.status);
+      const next = i >= 0 && i < C.FLOW.length - 1 ? C.FLOW[i + 1] : null;
+      const pay = o.refunded ? 'refunded' : o.paid ? 'paid' : 'unpaid';
+      const miss = next === 'brewing' ? C.shortages(S, o) : [];
+      h += `<div class="orow ${focused ? 'focused-order' : ''}"><div class="ohead"><span class="c num">${o.code}</span><time class="num">${when(o.createdAt)}</time>
+        <span class="pill st-${o.status}">${t('st_' + o.status)}</span>${o.status === 'cancelled' && !o.refunded ? '' : `<span class="pill pay-${pay}">${t(pay)}</span>`}
+        <span class="srcp">${t('source')}: ${t('s_' + o.source)}</span><span class="ototal num">${money(o.total)}</span></div>
+        <ul class="olines">${o.lines.map(l => `<li>${l.qty} × ${dname(l.drinkId)} <span style="color:var(--ink3)">— ${lineDesc(l)}${l.note ? ' · “' + esc(l.note) + '”' : ''}</span></li>`).join('')}</ul>
+        ${focused ? `<div class="order-metrics">
+          <div><small>${viewText('Selling price', 'Giá bán')}</small><b>${money(o.total)}</b></div>
+          <div><small>${t('cost')}</small><b>${o.cost == null ? viewText('Pending brewing', 'Chờ pha chế') : money(o.cost)}</b></div>
+          <div><small>${viewText('Estimated gross profit', 'Lãi gộp dự kiến')}</small><b>${o.cost == null ? '—' : money(o.total - o.cost)}</b></div>
+        </div>` : ''}
+        <div class="oacts">
+          ${next ? `<button class="btn primary" data-act="adv" data-v="${o.id}" ${miss.length ? 'disabled title="' + t('needStock') + '"' : ''}>${t('act_' + next)}</button>` : ''}
+          ${!o.paid && o.status !== 'cancelled' ? `<button class="btn" data-act="pay" data-v="${o.id}">${t('act_paid')}</button>` : ''}
+          ${o.status !== 'done' && o.status !== 'cancelled' ? `<button class="btn warn" data-act="cancel" data-v="${o.id}">${t('act_cancel')}</button>` : ''}
+          <button class="more" data-act="toggle" data-v="${o.id}" aria-expanded="${!!ui.open[o.id]}">${t('history')}</button>
+          ${miss.length ? `<span class="lowtag">${t('needStock')}: ${miss.map(iname).join(', ')}</span>` : ''}
+        </div>`;
+      if (ui.open[o.id]) {
+        h += `<div class="odetail"><div><h4>${t('cost')} · ${t('margin')}</h4>
+          ${o.cost != null ? `<div class="kv"><span>${t('cost')} (${t('costLocked')})</span><b class="num">${money(o.cost)}</b></div><div class="kv"><span>${t('margin')}</span><b class="num">${money(o.total - o.cost)} · ${pct((o.total - o.cost) / o.total)}</b></div>` : `<span style="color:var(--ink3)">${t('none')}</span>`}
+          <h4 style="margin-top:10px">${t('source')}</h4><div>${t('s_' + o.source)} <span style="color:var(--ink3)">(${t('firstTouch')}: ${t('s_' + o.firstTouch)})</span></div>
+          <h4 style="margin-top:10px">${t('tastesPicked')}</h4><div>${o.tastes.length ? o.tastes.map(g => t('t_' + g)).join(', ') : t('none')}</div></div>
+          <div><h4>${t('history')}</h4><ul>${o.history.map(x => `<li><span class="num">${when(x.t)}</span> · ${x.a === 'created' ? t('h_created') : x.a === 'paid' ? t('h_paid') : x.a === 'cancelled' ? t('h_cancelled') : t('st_' + x.a)}</li>`).join('')}</ul></div></div>`;
+      }
+      h += `</div>`;
+    }
+    return h;
+  }
+
+  function stockHtml() {
+    const rows = S.stock.map(i => {
+      const low = i.onHand <= i.min;
+      return `<tr><td>${iname(i.id)}${low ? `<span class="lowtag">${t('low')}</span>` : ''}</td><td class="r num">${qtyFmt(i.onHand)} ${unit(i.id)}</td><td class="r num">${qtyFmt(i.min)} ${unit(i.id)}</td><td class="r num">${money(i.avg)}/${unit(i.id)}</td></tr>`;
+    }).join('');
+    const cur = S.stock.find(i => i.id === ui.recv.ingredient);
+    const costRows = C.DRINKS.map(d => {
+      const c = C.lineCost(S, {drinkId: d.id, size: 'M', sugar: 50, toppings: []});
+      return `<tr><td>${dname(d.id)}</td><td class="r num">${money(d.price)}</td><td class="r num">${money(c)}</td><td class="r num">${pct(c / d.price)}</td><td class="r num">${money(d.price - c)}</td></tr>`;
+    }).join('');
+    return `<div class="tw"><table><thead><tr><th>${t('ingredient')}</th><th class="r">${t('onHand')}</th><th class="r">${t('minLevel')}</th><th class="r">${t('avgCost')}</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="sec"><h3>${t('receive')}</h3><div class="form">
+        <label>${t('ingredient')}<select class="field" data-in="recv-ing">${S.stock.map(i => `<option value="${i.id}" ${i.id === ui.recv.ingredient ? 'selected' : ''}>${iname(i.id)}</option>`).join('')}</select></label>
+        <label>${t('receiveQty')} (${unit(cur.id)})<input class="field num" type="number" min="1" step="1" data-in="recv-qty" value="${esc(ui.recv.qty || '')}" style="width:110px"></label>
+        <label>${t('receiveCost')} (đ)<input class="field num" type="number" min="0" step="1" data-in="recv-cost" value="${esc(ui.recv.cost != null ? ui.recv.cost : Math.round(cur.avg))}" style="width:130px"></label>
+        <button class="btn primary" data-act="receive">${t('receiveBtn')}</button></div></div>
+      <div class="sec"><h3>${t('costTable')}</h3><p class="note">${t('costMethod')}</p>
+        <div class="tw"><table><thead><tr><th></th><th class="r">${t('price')}</th><th class="r">${t('cost')}</th><th class="r">${t('costRatio')}</th><th class="r">${t('margin')}</th></tr></thead><tbody>${costRows}</tbody></table></div></div>`;
+  }
+
+  function drillRows(key) {
+    const now = Date.now(), P = x => C.inPeriod(x, ui.period, now);
+    const done = S.orders.filter(o => o.status === 'done' && P(o.doneAt));
+    const L = types => S.ledger.filter(e => types.includes(e.type) && P(e.t)).map(e => [t('e_' + e.type) + ' · ' + entryView(e).detail, e.amount]);
+    switch (key) {
+      case 'revenue': return done.map(o => [o.code + ' · ' + when(o.doneAt), o.total]);
+      case 'cogs': return done.map(o => [o.code, o.cost]);
+      case 'gross': return done.map(o => [o.code, o.total - o.cost]);
+      case 'waste': return L(['waste']);
+      case 'expense': return L(['expense']);
+      case 'cashIn': return L(['cash_in']);
+      case 'cashOut': return L(['refund', 'stock_in', 'expense']);
+      case 'unpaid': return S.orders.filter(o => ['ready', 'done'].includes(o.status) && !o.paid).map(o => [o.code + ' · ' + t('st_' + o.status), o.total]);
+    }
+    return [];
+  }
+
+  function reportHtml() {
+    const r = C.report(S, ui.period, Date.now());
+    const line = (key, label, val, cls = '') => {
+      const open = ui.drill === key;
+      let h = `<button class="sl ${cls}" data-act="drill" data-v="${key}" aria-expanded="${open}"><span>${label}</span><span class="v num">${val}</span></button>`;
+      if (open) { const rows = drillRows(key); h += `<div class="drill">${rows.length ? rows.map(([a, b]) => `<div><span>${esc(a)}</span><b class="num">${money(b)}</b></div>`).join('') : t('none')}</div>`; }
+      return h;
+    };
+    const maxD = Math.max(1, ...Object.values(r.declared));
+    const maxI = Math.max(1, ...Object.values(r.inferred));
+    const topD = Object.entries(r.drinks).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const topT = Object.entries(r.toppings).sort((a, b) => b[1] - a[1]);
+    const maxTD = Math.max(1, ...topD.map(x => x[1]));
+    const srcRows = C.SOURCES.filter(s => r.bySource[s].visits || r.bySource[s].orders || r.bySource[s].spend).map(s => {
+      const b = r.bySource[s];
+      const roas = b.spend && b.orders >= 5 ? (b.revenue / b.spend).toFixed(2) + '×' : '—';
+      return `<tr><td>${t('s_' + s)}</td><td class="r num">${b.visits}</td><td class="r num">${b.orders}</td><td class="r num">${b.visits ? pct(b.orders / b.visits) : '—'}</td><td class="r num">${money(b.revenue)}</td><td class="r num">${b.spend ? money(b.spend) : '—'}</td><td class="r num">${roas}</td></tr>`;
+    }).join('');
+    return `<div class="periods filters">${[['today', 'pToday'], ['7d', 'p7d'], ['all', 'pAll']].map(([k, l]) => `<button data-act="period" data-v="${k}" aria-pressed="${ui.period === k}">${t(l)}</button>`).join('')}</div>
+      <div class="stmt-grid"><div class="stmt">
+        ${line('revenue', `${t('kRevenue')} <span style="color:var(--ink3);font-weight:400">(${nOrd(r.orders)}, ${r.cups} ${t('cupsN')})</span>`, money(r.revenue), 'big')}
+        ${line('cogs', t('kCogs'), neg(r.cogs), 'sub')}
+        ${line('gross', `${t('kGross')} <span style="color:var(--ink3);font-weight:400">${pct(r.margin)}</span>`, money(r.gross))}
+        ${line('waste', t('kWaste'), neg(r.waste), 'sub')}
+        ${line('expense', t('kExpense'), neg(r.expenseTotal), 'sub')}
+        ${line('net', t('kNet'), money(r.net), 'total')}
+        <div style="height:18px"></div>
+        ${line('cashIn', t('kCashIn'), '+' + money(r.cashIn))}
+        ${line('cashOut', t('kCashOut'), neg(r.cashOut))}
+        ${line('balance', t('kBalance'), money(r.cashBalance), 'total')}
+        ${line('unpaid', `${t('kUnpaid')} <span style="color:var(--ink3);font-weight:400">(${nOrd(r.unpaidCount)})</span>`, money(r.unpaidTotal), 'sub')}
+      </div><div><p class="callout">${t('revVsCash')}</p>
+        <div class="sec" style="margin-top:16px"><h3>${t('addExpense')}</h3><div class="form">
+          <label>${t('expCat')}<select class="field" data-in="exp-cat">${['marketing', 'staff', 'ops', 'platform', 'delivery'].map(c => `<option value="${c}" ${ui.exp.category === c ? 'selected' : ''}>${t('c_' + c)}</option>`).join('')}</select></label>
+          ${ui.exp.category === 'marketing' ? `<label>${t('expSource')}<select class="field" data-in="exp-src">${['tiktok', 'facebook', 'instagram', 'google'].map(s => `<option value="${s}" ${ui.exp.source === s ? 'selected' : ''}>${t('s_' + s)}</option>`).join('')}</select></label>` : ''}
+          <label>${t('expAmount')} (đ)<input class="field num" type="number" min="1000" step="1000" data-in="exp-amt" value="${esc(ui.exp.amount)}" style="width:130px"></label>
+          <button class="btn primary" data-act="expense">${t('addExpense')}</button></div></div></div></div>
+      <div class="sec"><h3>${t('bySource')}</h3><p class="note">${t('roasNote')}</p>
+        <div class="tw"><table><thead><tr><th></th><th class="r">${t('visits')}</th><th class="r">${t('ordersN')}</th><th class="r">${t('convRate')}</th><th class="r">${t('kRevenue')}</th><th class="r">${t('spend')}</th><th class="r">${t('roas')}</th></tr></thead><tbody>${srcRows}</tbody></table></div></div>
+      <div class="sec"><h3>${t('tasteTitle')}</h3><div class="two">
+        <div><p class="note">${t('declared')} · ${t('sample')} n = <span class="num">${r.tasteSample}</span></p>${r.tasteSample < 30 ? `<p class="warn-s">${t('smallSample')}</p>` : ''}
+          <div class="bars">${C.TAGS.map(g => `<div class="bar"><span>${t('t_' + g)}</span><i style="width:${(r.declared[g] / maxD) * 100}%"></i><span class="num">${r.declared[g]}</span></div>`).join('')}</div></div>
+        <div><p class="note">${t('inferred')} · ${t('sample')} n = <span class="num">${r.cups}</span> ${t('cupsN')}</p>
+          <div class="bars">${C.TAGS.map(g => `<div class="bar alt"><span>${t('t_' + g)}</span><i style="width:${(r.inferred[g] / maxI) * 100}%"></i><span class="num">${r.inferred[g]}</span></div>`).join('')}</div></div>
+        <div><p class="note">${t('topDrinks')}</p><div class="bars">${topD.length ? topD.map(([id, n]) => `<div class="bar"><span>${dname(id)}</span><i style="width:${(n / maxTD) * 100}%"></i><span class="num">${n}</span></div>`).join('') : t('none')}</div></div>
+        <div><p class="note">${t('topToppings')}</p><div class="bars">${topT.length ? topT.map(([id, n]) => `<div class="bar alt"><span>${t('tp_' + id)}</span><i style="width:${(n / Math.max(...topT.map(x => x[1]))) * 100}%"></i><span class="num">${n}</span></div>`).join('') : t('none')}</div></div>
+      </div></div>`;
+  }
+
+  // ---------- khung trang ----------
+  function render() {
+    const keep = {};
+    for (const id of ['ps', 'colL', 'colA']) { const el = document.getElementById(id); if (el) keep[id] = el.scrollTop; }
+    document.documentElement.lang = ui.lang;
+    document.title = t('appTitle');
+    const app = document.getElementById('app');
+    app.innerHTML = `<header class="top"><div class="mark"><span class="kanji" aria-hidden="true">雲</span><b>Kumo Matcha</b><span class="sub">${t('appTitle').split('·')[1] || ''}</span></div>
+      <span class="badge-demo" title="${t('demoNote')}">${t('demoBadge')}</span>
+      <button class="btn hide-sm" data-act="viaTikTok">${t('openTikTok')}</button>
+      <button class="btn hide-sm" data-act="viaQR">${t('openQR')}</button>
+      <button class="btn ${ui.resetArm ? 'warn' : ''}" data-act="reset">${ui.resetArm ? t('resetConfirm') : t('reset')}</button>
+      <div class="lang" role="group" aria-label="Language"><button data-act="lang" data-v="vi" aria-pressed="${ui.lang === 'vi'}">VI</button><button data-act="lang" data-v="en" aria-pressed="${ui.lang === 'en'}">EN</button></div></header>
+      ${storageOk ? '' : `<p class="warn-s" style="margin:8px 24px">${t('storageOff')}</p>`}
+      <nav class="tabsbar" aria-label="Demo views">${[['customer', viewText('Menu', 'Thực đơn')], ['admin', viewText('Owner view', 'Quản lý')], ['ledger', t('tabLedger')]].map(([k, label]) => `<button data-act="tab" data-v="${k}" aria-pressed="${ui.tab === k}" aria-selected="${ui.tab === k}">${label}</button>`).join('')}</nav>
+      <main class="stage"><section class="col col-customer ${ui.tab === 'customer' ? 'show' : ''}" aria-label="${t('tabCustomer')}">${renderCustomer()}</section>
+      <section class="col col-ledger ${ui.tab === 'ledger' ? 'show' : ''}" id="colL" aria-label="${t('ledger')}">${renderLedger()}</section>
+      <section class="col col-admin ${ui.tab === 'admin' ? 'show' : ''}" id="colA" aria-label="${t('tabAdmin')}">${renderAdmin()}</section></main>
+`;
+    for (const [id, v] of Object.entries(keep)) { const el = document.getElementById(id); if (el) el.scrollTop = v; }
+    ui.sheetAnim = false;
+  }
+
+  function commit() { save(); render(); }
+
+  // ---------- thao tác ----------
+  function openDrink(id) {
+    const d = C.drinkById(id);
+    ui.sheetAnim = true;
+    ui.sheet = {type: 'custom', cfg: {drinkId: id, size: 'M', sugar: ui.tastes.includes('lowsugar') ? 30 : 50, ice: 'normal', toppings: [], oat: false, qty: 1, note: ''}};
+    if (!d) ui.sheet = null;
+  }
+
+  function place() {
+    if (ui.placing || !ui.cart.lines.length) return;
+    ui.placing = true; render();
+    // giả lập mạng chậm; khoá chống trùng đảm bảo bấm nhiều lần vẫn chỉ 1 đơn
+    setTimeout(() => {
+      try {
+        const res = C.placeOrder(S, {key: ui.cart.key, lines: ui.cart.lines, tastes: ui.tastes, source: ui.source, name: ui.cart.name, pickup: ui.cart.pickup}, Date.now());
+        if (res.duplicate) toast(t('dupSaved'));
+        ui.track = res.order.id;
+        S.demo.order = res.order.id;
+        ui.cart = {key: null, lines: []};
+        ui.sheet = {type: 'track'};
+      } catch (e) { toast(t('err_generic')); }
+      ui.placing = false; commit();
+    }, 450);
+  }
+
+  function err(e) {
+    if (e.message === 'insufficient_stock') toast(t('err_insufficient_stock') + e.items.map(iname).join(', '));
+    else toast(t('err_generic'));
+  }
+
+  document.addEventListener('click', ev => {
+    const el = ev.target.closest('[data-act]');
+    if (!el) return;
+    const act = el.dataset.act, v = el.dataset.v;
+    if (act !== 'reset') ui.resetArm = false;
+    const now = Date.now();
+    switch (act) {
+      case 'closebg': if (ev.target !== el) return; ui.sheet = null; break;
+      case 'close': ui.sheet = null; break;
+      case 'taste': ui.tastes = ui.tastes.includes(v) ? ui.tastes.filter(x => x !== v) : [...ui.tastes, v]; break;
+      case 'open': openDrink(v); break;
+      case 'cfg': {
+        const c = ui.sheet.cfg; const k = el.dataset.k;
+        c[k] = k === 'sugar' ? Number(v) : k === 'oat' ? v === 'true' : v; break;
+      }
+      case 'topping': { const c = ui.sheet.cfg; c.toppings = c.toppings.includes(v) ? c.toppings.filter(x => x !== v) : [...c.toppings, v]; break; }
+      case 'q': { const c = ui.sheet.cfg; c.qty = Math.max(1, Math.min(20, c.qty + Number(v))); break; }
+      case 'addcart':
+        if (!ui.cart.key) ui.cart.key = C.uid();
+        ui.cart.lines.push({...ui.sheet.cfg});
+        S.demo.added = true; ui.sheet = null; ui.track = null; break;
+      case 'cart': ui.sheet = {type: 'cart'}; ui.sheetAnim = true; break;
+      case 'rmline': ui.cart.lines.splice(Number(v), 1); break;
+      case 'pickup': ui.cart.pickup = Number(v); break;
+      case 'place': place(); return;
+      case 'track': ui.sheet = {type: 'track'}; ui.sheetAnim = true; break;
+      case 'showOrder':
+        ui.focusedOrder = ui.track;
+        ui.sheet = null;
+        ui.tab = 'admin';
+        ui.admin = 'orders';
+        window.scrollTo(0, 0);
+        break;
+      case 'clearFocus': ui.focusedOrder = null; ui.filter = 'all'; break;
+      case 'paycust': try { C.markPaid(S, ui.track, now); } catch (e) { err(e); } break;
+      case 'newcart': ui.sheet = null; if (orderBy(ui.track) && ['done', 'cancelled'].includes(orderBy(ui.track).status)) ui.track = null; break;
+      case 'atab': ui.admin = v; if (v === 'report') S.demo.report = true; break;
+      case 'filter': ui.filter = v; break;
+      case 'adv': try { C.advance(S, v, now); } catch (e) { err(e); } break;
+      case 'pay': try { C.markPaid(S, v, now); } catch (e) { err(e); } break;
+      case 'cancel': try { C.cancel(S, v, now); } catch (e) { err(e); } break;
+      case 'toggle': ui.open[v] = !ui.open[v]; break;
+      case 'period': ui.period = v; ui.drill = null; break;
+      case 'drill': ui.drill = ui.drill === v ? null : v; break;
+      case 'receive':
+        try {
+          const ing = ui.recv.ingredient, cur = S.stock.find(i => i.id === ing);
+          C.receive(S, {ingredient: ing, qty: ui.recv.qty, unitCost: ui.recv.cost != null ? ui.recv.cost : Math.round(cur.avg)}, now);
+          ui.recv = {ingredient: ing}; toast(t('received'));
+        } catch (e) { err(e); } break;
+      case 'expense':
+        try {
+          C.addExpense(S, {category: ui.exp.category, amount: ui.exp.amount, source: ui.exp.source}, now);
+          ui.exp.amount = ''; toast(t('expAdded'));
+        } catch (e) { err(e); } break;
+      case 'tab': ui.tab = v; if (v === 'admin' && ui.admin === 'report') S.demo.report = true; window.scrollTo(0, 0); break;
+      case 'lang': ui.lang = v; try { localStorage.setItem(KEY + '-lang', v); } catch (e) {} break;
+      case 'viaTikTok': case 'viaQR': {
+        const src = act === 'viaTikTok' ? 'tiktok' : 'qr';
+        history.replaceState(null, '', '?utm_source=' + src + '&utm_campaign=demo');
+        ui.source = C.recordVisit(S, src, now);
+        if (src === 'tiktok') S.demo.tiktok = true;
+        ui.tab = 'customer'; break;
+      }
+      case 'reset':
+        if (!ui.resetArm) { ui.resetArm = true; break; }
+        S = C.seed(Date.now()); S.demo = {}; ui.resetArm = false; ui.track = null; ui.focusedOrder = null; ui.sheet = null; ui.cart = {key: null, lines: []};
+        ui.seenLedger = S.ledger.length; ui.source = C.recordVisit(S, detectSource(), Date.now()); if (ui.source === 'tiktok') S.demo.tiktok = true;
+        break;
+    }
+    commit();
+  });
+
+  document.addEventListener('input', ev => {
+    const k = ev.target.dataset && ev.target.dataset.in;
+    if (!k) return;
+    const val = ev.target.value;
+    if (k === 'note' && ui.sheet) ui.sheet.cfg.note = val.slice(0, 80);
+    if (k === 'name') ui.cart.name = val.slice(0, 40);
+    if (k === 'recv-qty') ui.recv.qty = val;
+    if (k === 'recv-cost') ui.recv.cost = val;
+    if (k === 'exp-amt') ui.exp.amount = val;
+  });
+  document.addEventListener('change', ev => {
+    const k = ev.target.dataset && ev.target.dataset.in;
+    if (k === 'recv-ing') { ui.recv = {ingredient: ev.target.value}; render(); }
+    if (k === 'exp-cat') { ui.exp.category = ev.target.value; render(); }
+    if (k === 'exp-src') { ui.exp.source = ev.target.value; }
+  });
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && ui.sheet) { ui.sheet = null; render(); } });
+
+  render();
+})();
+</script>
+</body>
+</html>
